@@ -1262,7 +1262,7 @@ function particlesAt(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*6.2
 
 function update(dt){
     if(state!=='playing'&&state!=='puzzle')return;
-    timer-=dt;survivedTime+=dt;
+        if(!mp.active||mp.isHost)timer-=dt;survivedTime+=dt;
     if(timer<=0){timer=0;endGame(role==='survivor');return}
     updateMusic(dt);
 
@@ -1332,7 +1332,8 @@ for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p
 
 
 
-    updateBots(dt);if(role==='survivor')updateAiKiller(dt);updateHazards(dt);
+    updateBots(dt);if(role==='survivor'&&(!mp.active||(mp.isHost&&mp.killerMode==='bot')))updateAiKiller(dt);
+updateHazards(dt);
     for(let i=particles.length-1;i>=0;i--){particles[i].x+=particles[i].vx*dt;particles[i].y+=particles[i].vy*dt;particles[i].t-=dt;if(particles[i].t<=0)particles.splice(i,1)}
         if(mp.active){
         mp.lastSync+=dt;
@@ -1346,7 +1347,7 @@ for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p
                     const gk=mp.remotePlayers[mp.guestKillerId];
                     if(gk){aiKiller.x=gk.x;aiKiller.y=gk.y;aiKiller.stun=gk.stun||0}
                 }
-                mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>({done:g.done,stages:g.stages,botProg:+g.botProg.toFixed(2)})),aiKiller:{x:Math.round(aiKiller.x),y:Math.round(aiKiller.y),stun:+aiKiller.stun.toFixed(1)},bots:bots.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),hp:Math.ceil(b.hp),alive:b.alive})),players:mp.remotePlayers});
+                mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>({done:g.done,stages:g.stages,prog:g.prog||0})),aiKiller:{x:Math.round(aiKiller.x),y:Math.round(aiKiller.y),stun:+aiKiller.stun.toFixed(1)},bots:bots.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),hp:Math.ceil(b.hp),alive:b.alive})),players:mp.remotePlayers});
 
             }else{
                 mpSendToHost({t:'pos',p:mySnap});
@@ -1721,7 +1722,8 @@ function draw(){
 
     for(const b of bots)if(b.alive){drawChar(b.x,b.y,b.r,'#fde047',b.color,`${b.name} (${Math.ceil(b.hp)})`,isRevealing);if(b.slash>0){ctx.strokeStyle='#3b82f6';ctx.lineWidth=5;ctx.beginPath();ctx.arc(b.x,b.y,60,0,6.28);ctx.stroke()}}
     if(role==='killer'&&massAim.active){ctx.save();ctx.strokeStyle='rgba(74,222,128,.55)';ctx.lineWidth=54;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(player.x+Math.cos(massAim.angle)*750,player.y+Math.sin(massAim.angle)*750);ctx.stroke();ctx.restore()}
-    if(role==='survivor'){const c=SURVIVORS[survKey];drawChar(player.x,player.y,player.r,c.head,c.torso,c.name,false);drawKiller(aiKiller.x,aiKiller.y,aiKiller.r,aiKiller.color,aiKiller.name,aiKiller.stun,aiKiller.id)}
+    if(role==='survivor'){const c=SURVIVORS[survKey];drawChar(player.x,player.y,player.r,c.head,c.torso,c.name,false);if(!mp.active||mp.killerMode==='bot')drawKiller
+(aiKiller.x,aiKiller.y,aiKiller.r,aiKiller.color,aiKiller.name,aiKiller.stun,aiKiller.id)}
     else{
         drawKiller(player.x,player.y,player.r,player.color,player.name,player.stun,killKey);
         for(const b of bots)if(b.alive&&Math.hypot(b.x-player.x,b.y-player.y)>360){const a=Math.atan2(b.y-player.y,b.x-player.x);ctx.fillStyle=isRevealing?'#4ade80':'#facc15';ctx.beginPath();ctx.arc(player.x+Math.cos(a)*85,player.y+Math.sin(a)*85,isRevealing?7:5,0,6.28);ctx.fill()}
