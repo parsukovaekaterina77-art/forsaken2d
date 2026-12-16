@@ -1336,7 +1336,7 @@ for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p
     for(let i=particles.length-1;i>=0;i--){particles[i].x+=particles[i].vx*dt;particles[i].y+=particles[i].vy*dt;particles[i].t-=dt;if(particles[i].t<=0)particles.splice(i,1)}
         if(mp.active){
         mp.lastSync+=dt;
-        if(mp.lastSync>=0.05){
+        if(mp.lastSync>=0.12){
             mp.lastSync=0;
             const myChar=role==='killer'?KILLERS[killKey]:SURVIVORS[survKey];
             const mySnap={id:mp.myId,nick:mpMyNick(),role,x:player.x,y:player.y,r:player.r,hp:player.hp,maxHp:player.maxHp,alive:player.hp>0,stun:player.stun,color:myChar.color||myChar.torso||'#3b82f6',head:myChar.head||'#fde047',name:myChar.name,killId:killKey};
@@ -1346,7 +1346,8 @@ for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p
                     const gk=mp.remotePlayers[mp.guestKillerId];
                     if(gk){aiKiller.x=gk.x;aiKiller.y=gk.y;aiKiller.stun=gk.stun||0}
                 }
-                mpBroadcast({t:'state',timer,gensFixed,lmsActive,gens:gens.map(g=>({done:g.done,stages:g.stages,botProg:g.botProg})),aiKiller:{x:aiKiller.x,y:aiKiller.y,stun:aiKiller.stun,chargeT:aiKiller.chargeT,chargeAng:aiKiller.chargeAng},bots,players:mp.remotePlayers});
+                mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>({done:g.done,stages:g.stages,botProg:+g.botProg.toFixed(2)})),aiKiller:{x:Math.round(aiKiller.x),y:Math.round(aiKiller.y),stun:+aiKiller.stun.toFixed(1)},bots:bots.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),hp:Math.ceil(b.hp),alive:b.alive})),players:mp.remotePlayers});
+
             }else{
                 mpSendToHost({t:'pos',p:mySnap});
             }
