@@ -1071,7 +1071,7 @@ function mpOnClientData(data){
             aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun;aiKiller.chargeT=data.aiKiller.chargeT||0;aiKiller.chargeAng=data.aiKiller.chargeAng||0;
         }
         if(data.bots)bots=data.bots;
-        if(data.players)mp.remotePlayers=data.players;
+        if(data.players)Object.assign(mp.remotePlayers,data.players);
         if(data.end!==undefined)endGame(data.end);
     }else if(data.t==='hit'){
         if(data.target===mp.myId&&role==='survivor'&&player.invuln<=0&&player.shield<=0){
@@ -1712,7 +1712,7 @@ function draw(){
     const isRevealing=role==='killer'&&player.eyeReveal>0&&player.eyeSlow<=0;
     if(mp.active){
         for(const rp of Object.values(mp.remotePlayers)){
-            if(!rp||rp.id===mp.myId||!rp.alive)continue;
+            if(!rp||rp.id===mp.myId||(rp.hp!==undefined&&rp.hp<=0))continue;
             if(rp.role==='killer')drawKiller(rp.x,rp.y,rp.r||21,rp.color||'#ef4444',`${rp.nick} (${rp.name})`,rp.stun||0,rp.killId||'');
             else drawChar(rp.x,rp.y,rp.r||17,rp.head||'#fde047',rp.color||'#3b82f6',`${rp.nick} (${Math.ceil(rp.hp)})`,false);
         }
