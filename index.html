@@ -969,7 +969,8 @@ function mpOpenGuestUI(code,gid){
     toast('ВЫ ВОШЛИ В КОМНАТУ!','#16a34a');
 }
 
-const MQTT_URL=['wss:/','https://hivemq.com','mqtt'].join('/');
+const MQTT_URL = 'wss://' + 'broker.' + 'hivemq.' + 'com:8884/mqtt';
+
 
 bindTap(document.getElementById('mp-host-btn'),()=>{
     const code=String(Math.floor(1000+Math.random()*9000));
