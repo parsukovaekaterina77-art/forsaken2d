@@ -1065,12 +1065,12 @@ function mpOnClientData(data){
         startGame(data.aiKillId);
     }else if(data.t==='state'){
         timer=data.timer;gensFixed=data.gensFixed;lmsActive=data.lmsActive;
-        if(data.gens)data.gens.forEach((sg,i)=>{if(gens[i]){gens[i].done=sg.done;gens[i].stages=sg.stages;gens[i].botProg=sg.botProg}});
+        if(data.gens)data.gens.forEach((sg,i)=>{if(gens[i]){gens[i].done=sg.done;gens[i].stages=sg.stages;if(sg.prog!==undefined)gens[i].prog=sg.prog}});
         updatePips();
         if(data.aiKiller&&role==='survivor'){
-            aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun;aiKiller.chargeT=data.aiKiller.chargeT||0;aiKiller.chargeAng=data.aiKiller.chargeAng||0;
+            aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun||0;
         }
-        if(data.bots)bots=data.bots;
+        if(data.bots)data.bots.forEach((sb,i)=>{if(bots[i]){bots[i].x=sb.x;bots[i].y=sb.y;bots[i].hp=sb.hp;bots[i].alive=sb.alive}});
         if(data.players)Object.assign(mp.remotePlayers,data.players);
         if(data.end!==undefined)endGame(data.end);
     }else if(data.t==='hit'){
