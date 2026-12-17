@@ -819,7 +819,9 @@ function toast(txt,bg='#dc2626'){const el=document.getElementById('toast-banner'
 
 function checkLMS(){
     if(lmsActive||(state!=='playing'&&state!=='puzzle'))return;
-    const aliveTotal=(role==='survivor'?(player.alive?1:0):0)+bots.filter(b=>b.alive).length;
+    const remoteAlive=mp.active?Object.values(mp.remotePlayers).filter(rp=>rp&&rp.id!==mp.myId&&rp.alive&&rp.role==='survivor').length:0;
+const aliveTotal=(role==='survivor'?(player.hp>0?1:0):0)+bots.filter(b=>b.alive).length+remoteAlive;
+
     if(aliveTotal===1){
         const kId=role==='survivor'?aiKiller.id:killKey;
         const isPlead=kId==='coolkidd'&&((role==='survivor'&&survKey==='007n7')||(role==='killer'&&bots.some(b=>b.alive&&b.name==='007n7')));
@@ -981,9 +983,12 @@ bindTap(document.getElementById('mp-host-btn'),()=>{
     }
     if(typeof mqtt==='undefined'){toast('БИБЛИОТЕКА СЕТИ ЕЩЁ ГРУЗИТСЯ...','#ca8a04');return}
     toast('СОЗДАНИЕ КОМНАТЫ...','#2563eb');
-    const cl=mqtt.connect(MQTT_URL,{clientId:'fsk_h_'+code+'_'+Math.random().toString(16).slice(2,6),connectTimeout:5000});
+    const cl=mqtt.connect(MQTT_URL,{clientId:'fsk_h_'+code+'_'+Math.random().toString(16).slice(2,6),connectTimeout:5000,keepalive:20,reconnectPeriod:1000});
     mp.client=cl;
-    cl.on('connect',()=>{cl.subscribe(`fsk2d/${code}/to_host`);mpOpenHostUI(code)});
+    cl.on('connect',()=>{
+        cl.subscribe(`fsk2d/${code}/to_host`,{qos:0});
+        if(!mp.active)mpOpenHostUI(code);
+    });
     cl.on('message',(t,p)=>{try{const d=JSON.parse(p.toString());if(d._from)mpOnHostData(d._from,d)}catch(e){}});
     cl.on('error',()=>{toast('БРОКЕР НЕ ОТВЕТИЛ (5с)','#dc2626');mpDisconnect()});
 });
@@ -999,12 +1004,17 @@ bindTap(document.getElementById('mp-join-btn'),()=>{
     }
     if(typeof mqtt==='undefined'){toast('БИБЛИОТЕКА СЕТИ ЕЩЁ ГРУЗИТСЯ...','#ca8a04');return}
     toast('ПОДКЛЮЧЕНИЕ К КОМНАТЕ...','#2563eb');
-    const cl=mqtt.connect(MQTT_URL,{clientId:'fsk_'+gid,connectTimeout:5000});
+    const cl=mqtt.connect(MQTT_URL,{clientId:'fsk_'+gid,connectTimeout:5000,keepalive:20,reconnectPeriod:1000});
     mp.client=cl;
-    cl.on('connect',()=>{cl.subscribe(`fsk2d/${code}/to_guests`);mpOpenGuestUI(code,gid)});
+    cl.on('connect',()=>{
+        cl.subscribe(`fsk2d/${code}/to_guests`,{qos:0});
+        if(!mp.active)mpOpenGuestUI(code,gid);
+        else mpSendToHost({t:'hello',nick:mpMyNick(),survKey,killKey});
+    });
     cl.on('message',(t,p)=>{try{mpOnClientData(JSON.parse(p.toString()))}catch(e){}});
     cl.on('error',()=>{toast('НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ','#dc2626');mpDisconnect()});
 });
+
 
 ['host','guest','bot'].forEach(m=>{
     bindTap(document.getElementById(`mp-kmode-${m}`),()=>{
@@ -1489,7 +1499,8 @@ function updateAiKiller(dt){
         return;
     }
 
-    const targets=[player,...bots.filter(b=>b.alive),...decoys];
+    const remoteTargets=mp.active?Object.values(mp.remotePlayers).filter(rp=>rp&&rp.id!==mp.myId&&rp.alive&&rp.role==='survivor'):[];
+const targets=[player,...bots.filter(b=>b.alive),...remoteTargets,...decoys];
     if(!aiKiller.target||(!aiKiller.target.alive&&!aiKiller.target.t)||aiKiller.swTimer<=0){
         let best=null,bestScore=9999;
         for(const c of targets){
@@ -1575,6 +1586,16 @@ function updateAiKiller(dt){
         aiKiller.atkCd=1.8;b.hp-=(aiKiller.dmg+4);playSFX('slash');
         if(b.hp<=0){b.alive=false;aiKiller.target=null;if(!lmsActive)timer+=15;toast(`${b.name} ПОГИБ!`,'#991b1b');checkLMS()}
     }
+    if(mp.active){
+        for(const rp of Object.values(mp.remotePlayers)){
+            if(!rp||rp.id===mp.myId||!rp.alive||rp.role==='killer')continue;
+            if(Math.hypot(rp.x-aiKiller.x,rp.y-aiKiller.y)<aiKiller.r+(rp.r||17)+8&&aiKiller.atkCd<=0){
+                aiKiller.atkCd=1.8;playSFX('slash');
+                mpBroadcast({t:'hit',target:rp.id,dmg:aiKiller.dmg+4});
+            }
+        }
+    }
+
 }
 
 function updateHazards(dt){
