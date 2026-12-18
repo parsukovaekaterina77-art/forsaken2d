@@ -878,7 +878,8 @@ bindTap(document.getElementById('mp-host-btn'), () => {
     mpDisconnect();
     const code = String(Math.floor(1000 + Math.random() * 9000));
     toast('СОЗДАНИЕ P2P-КОМНАТЫ...', '#2563eb');
-    const peer = new Peer('fsk2d-' + code);
+    const peer = new Peer('fsk2d-' + code, { host: 'peer.algesten.se', port: 443, secure: true });
+
     mp.peer = peer;
     peer.on('open', () => {
         mp.active = true; mp.isHost = true; mp.myId = 'host'; mp.roomCode = code;
@@ -908,7 +909,8 @@ bindTap(document.getElementById('mp-join-btn'), () => {
     mpDisconnect();
     const gid = 'g_' + Math.random().toString(16).slice(2, 7);
     toast('ПОДКЛЮЧЕНИЕ К ИГРОКУ...', '#2563eb');
-    const peer = new Peer();
+    const peer = new Peer({ host: 'peer.algesten.se', port: 443, secure: true });
+
     mp.peer = peer;
     peer.on('open', () => {
         const conn = peer.connect('fsk2d-' + code, { reliable: true });
