@@ -844,6 +844,13 @@ function mpDisconnect() {
     try { if (mp.peer) mp.peer.destroy(); } catch (e) {}
     mp.active = false; mp.isHost = false; mp.peer = null; mp.conns = {}; mp.hostConn = null; mp.players = {}; mp.remotePlayers = {};
 }
+function mpResetUI() {
+    mpDisconnect();
+    document.getElementById('mp-connect-box').style.display = 'block';
+    document.getElementById('mp-room-box').style.display = 'none';
+    document.getElementById('mp-code-input').value = '';
+}
+
 
 function mpBroadcast(msg) {
     if (!mp.active || !mp.isHost) return;
