@@ -971,7 +971,7 @@ function mpOpenGuestUI(code,gid){
     toast('ВЫ ВОШЛИ В КОМНАТУ!','#16a34a');
 }
 
-const MQTT_URL = 'wss://' + 'broker.' + 'hivemq.' + 'com:8884/mqtt';
+const MQTT_URL = 'wss://' + 'broker.' + 'emqx.' + 'io:8084/mqtt';
 
 
 bindTap(document.getElementById('mp-host-btn'),()=>{
@@ -1343,12 +1343,16 @@ for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p
 
 
 
-    updateBots(dt);if(role==='survivor'&&(!mp.active||(mp.isHost&&mp.killerMode==='bot')))updateAiKiller(dt);
-updateHazards(dt);
+    if(!mp.active||mp.isHost){
+    updateBots(dt);
+    if(role==='survivor'&&(!mp.active||mp.killerMode==='bot'))updateAiKiller(dt);
+    updateHazards(dt);
+}
+
     for(let i=particles.length-1;i>=0;i--){particles[i].x+=particles[i].vx*dt;particles[i].y+=particles[i].vy*dt;particles[i].t-=dt;if(particles[i].t<=0)particles.splice(i,1)}
         if(mp.active){
         mp.lastSync+=dt;
-        if(mp.lastSync>=0.12){
+        if(mp.lastSync>=0.18){
             mp.lastSync=0;
             const myChar=role==='killer'?KILLERS[killKey]:SURVIVORS[survKey];
             const mySnap={id:mp.myId,nick:mpMyNick(),role,x:player.x,y:player.y,r:player.r,hp:player.hp,maxHp:player.maxHp,alive:player.hp>0,stun:player.stun,color:myChar.color||myChar.torso||'#3b82f6',head:myChar.head||'#fde047',name:myChar.name,killId:killKey};
@@ -1784,6 +1788,14 @@ function drawKiller(x,y,r,color,name,stun,id=''){
 
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
+document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&mp.active&&mp.client){
+        const ch=mp.isHost?'to_host':'to_guests';
+        try{mp.client.subscribe(`fsk2d/${mp.roomCode}/${ch}`,{qos:0})}catch(e){}
+        if(!mp.isHost)mpSendToHost({t:'hello',nick:mpMyNick(),survKey,killKey});
+    }
+});
+
 requestAnimationFrame(loop);
 })();
 </script>
