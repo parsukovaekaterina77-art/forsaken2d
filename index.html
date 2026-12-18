@@ -1358,8 +1358,10 @@ updateHazards(dt);
                     const gk=mp.remotePlayers[mp.guestKillerId];
                     if(gk){aiKiller.x=gk.x;aiKiller.y=gk.y;aiKiller.stun=gk.stun||0}
                 }
-                const pLite={};for(const [k,v] of Object.entries(mp.remotePlayers))if(v)pLite[k]={id:v.id,nick:v.nick,role:v.role,x:Math.round(v.x),y:Math.round(v.y),hp:Math.ceil(v.hp),alive:v.alive,stun:+(v.stun||0).toFixed(1),color:v.color,head:v.head,name:v.name,killId:v.killId};
-mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>g.done?1:0),aiKiller:{x:Math.round(aiKiller.x),y:Math.round(aiKiller.y),stun:+(aiKiller.stun||0).toFixed(1)},bots:bots.map(b=>({x:Math.round(b.x),y:Math.round(b.y),hp:Math.ceil(b.hp),alive:b.alive})),players:pLite});
+                try{
+    const pLite={};for(const [k,v] of Object.entries(mp.remotePlayers))if(v)pLite[k]={id:v.id,nick:v.nick,role:v.role,x:Math.round(v.x||0),y:Math.round(v.y||0),hp:Math.ceil(v.hp||100),alive:v.alive!==false,stun:Number(v.stun||0),color:v.color,head:v.head,name:v.name,killId:v.killId};
+    mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>g.done?1:0),aiKiller:{x:Math.round(aiKiller.x||0),y:Math.round(aiKiller.y||0),stun:Number(aiKiller.stun||0)},bots:bots.map(b=>({x:Math.round(b.x||0),y:Math.round(b.y||0),hp:Math.ceil(b.hp||0),alive:!!b.alive})),players:pLite});
+}catch(e){}
 
             }else{
                 mpSendToHost({t:'pos',p:mySnap});
