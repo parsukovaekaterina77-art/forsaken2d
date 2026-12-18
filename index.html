@@ -1084,7 +1084,6 @@ function mpOnClientData(data){
         if(data.players)Object.assign(mp.remotePlayers,data.players);
         if(data.end===true||data.end===false)endGame(data.end);
     }catch(e){toast('SYNC ERR: '+e.message,'#dc2626')}
-}
     }else if(data.t==='hit'){
         if(data.target===mp.myId&&role==='survivor'&&(player.inv||0)<=0&&(player.shield||0)<=0){
     player.hp=Math.max(0,player.hp-data.dmg);player.inv=1.2;playSFX('slash');
