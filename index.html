@@ -1046,8 +1046,8 @@ function mpOnHostData(cid,data){
             aiKiller.x=data.p.x;aiKiller.y=data.p.y;aiKiller.stun=data.p.stun||0;
         }
     }else if(data.t==='hit'){
-        if(data.target==='host'&&role==='survivor'&&player.invuln<=0&&player.shield<=0){
-            player.hp=Math.max(0,player.hp-data.dmg);player.invuln=1.2;playSFX('slash');
+        if(data.target==='host'&&role==='survivor'&&player.inv<=0&&player.shield<=0){
+            player.hp=Math.max(0,player.hp-data.dmg);player.ivn=1.2;playSFX('slash');
             toast(`УДАР ОТ ИГРОКА (-${data.dmg} HP)!`,'#dc2626');
             if(player.hp<=0)endGame(false);
         }else if(data.target==='killer'){
@@ -1072,6 +1072,7 @@ function mpOnClientData(data){
     }else if(data.t==='start'){
         mp.killerMode=data.killerMode;mp.guestKillerId=data.guestKillerId;mp.botCount=data.botCount;mapKey=data.mapKey;mp.players=data.players;
         role=mpMyActualRole();
+	killKey=data.aiKillId||killKey;
         startGame(data.aiKillId);
     }else if(data.t==='state'){
         timer=data.timer;gensFixed=data.gensFixed;lmsActive=data.lmsActive;
@@ -1084,8 +1085,8 @@ function mpOnClientData(data){
         if(data.players)Object.assign(mp.remotePlayers,data.players);
         if(data.end!==undefined)endGame(data.end);
     }else if(data.t==='hit'){
-        if(data.target===mp.myId&&role==='survivor'&&player.invuln<=0&&player.shield<=0){
-            player.hp=Math.max(0,player.hp-data.dmg);player.invuln=1.2;playSFX('slash');
+        if(data.target===mp.myId&&role==='survivor'&&(player.inv||0)<=0&&(player.shield||0)<=0){
+    player.hp=Math.max(0,player.hp-data.dmg);player.inv=1.2;playSFX('slash');
             toast(`УДАР УБИЙЦЫ (-${data.dmg} HP)!`,'#dc2626');
             if(player.hp<=0){player.alive=false;endGame(false)}
         }else if(data.target===mp.myId&&role==='killer'){
