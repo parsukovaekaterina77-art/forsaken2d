@@ -1075,15 +1075,16 @@ function mpOnClientData(data){
 	killKey=data.aiKillId||killKey;
         startGame(data.aiKillId);
     }else if(data.t==='state'){
+    try{
         timer=data.timer;gensFixed=data.gensFixed;lmsActive=data.lmsActive;
-        if(data.gens)data.gens.forEach((sg,i)=>{if(gens[i]){gens[i].done=sg.done;gens[i].stages=sg.stages;if(sg.prog!==undefined)gens[i].prog=sg.prog}});
+        if(data.gens)data.gens.forEach((done,i)=>{if(gens[i]&&done){gens[i].done=true;gens[i].stages=4}});
         updatePips();
-        if(data.aiKiller&&role==='survivor'){
-            aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun||0;
-        }
+        if(data.aiKiller&&role==='survivor'){aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun||0}
         if(data.bots)data.bots.forEach((sb,i)=>{if(bots[i]){bots[i].x=sb.x;bots[i].y=sb.y;bots[i].hp=sb.hp;bots[i].alive=sb.alive}});
         if(data.players)Object.assign(mp.remotePlayers,data.players);
-        if(data.end!==undefined)endGame(data.end);
+        if(data.end===true||data.end===false)endGame(data.end);
+    }catch(e){toast('SYNC ERR: '+e.message,'#dc2626')}
+}
     }else if(data.t==='hit'){
         if(data.target===mp.myId&&role==='survivor'&&(player.inv||0)<=0&&(player.shield||0)<=0){
     player.hp=Math.max(0,player.hp-data.dmg);player.inv=1.2;playSFX('slash');
@@ -1358,7 +1359,8 @@ updateHazards(dt);
                     const gk=mp.remotePlayers[mp.guestKillerId];
                     if(gk){aiKiller.x=gk.x;aiKiller.y=gk.y;aiKiller.stun=gk.stun||0}
                 }
-                mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>({done:g.done,stages:g.stages,prog:g.prog||0})),aiKiller:{x:Math.round(aiKiller.x),y:Math.round(aiKiller.y),stun:+aiKiller.stun.toFixed(1)},bots:bots.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),hp:Math.ceil(b.hp),alive:b.alive})),players:mp.remotePlayers});
+                const pLite={};for(const [k,v] of Object.entries(mp.remotePlayers))if(v)pLite[k]={id:v.id,nick:v.nick,role:v.role,x:Math.round(v.x),y:Math.round(v.y),hp:Math.ceil(v.hp),alive:v.alive,stun:+(v.stun||0).toFixed(1),color:v.color,head:v.head,name:v.name,killId:v.killId};
+mpBroadcast({t:'state',timer:Math.ceil(timer),gensFixed,lmsActive,gens:gens.map(g=>g.done?1:0),aiKiller:{x:Math.round(aiKiller.x),y:Math.round(aiKiller.y),stun:+(aiKiller.stun||0).toFixed(1)},bots:bots.map(b=>({x:Math.round(b.x),y:Math.round(b.y),hp:Math.ceil(b.hp),alive:b.alive})),players:pLite});
 
             }else{
                 mpSendToHost({t:'pos',p:mySnap});
