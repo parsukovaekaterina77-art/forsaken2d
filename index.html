@@ -834,7 +834,7 @@ const aliveTotal=(role==='survivor'?(player.hp>0?1:0):0)+bots.filter(b=>b.alive)
     }
 }
 /* === FIREBASE REALTIME DATABASE МУЛЬТИПЛЕЕР (БЕЗ VPN И ЗАМОРОЗКИ) === */
-const FB_DB = 'https://' + 'forsaken2d-d3d1c-default-rtdb' + '.firebaseio.com';
+const FB_DB = 'https://' + ['forsaken2d', 'd3d1c', 'default', 'rtdb'].join('-') + '.firebaseio.com';
 const mp = { active: false, isHost: false, timerId: null, roomCode: '', myId: 'host', killerMode: 'host', guestKillerId: '', botCount: 3, players: {}, remotePlayers: {}, lastSync: 0, lastEvId: '', busy: false };
 const mpMyNick = () => (typeof currentUser !== 'undefined' && currentUser) ? currentUser : 'Игрок_' + Math.floor(100 + Math.random() * 899);
 
