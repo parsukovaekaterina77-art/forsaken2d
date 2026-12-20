@@ -1094,9 +1094,20 @@ function mpOnClientData(data){
         timer=data.timer;gensFixed=data.gensFixed;lmsActive=data.lmsActive;
         if(data.gens)data.gens.forEach((done,i)=>{if(gens[i]&&done){gens[i].done=true;gens[i].stages=4}});
         updatePips();
-        if(data.aiKiller&&role==='survivor'){aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun||0}
-        if(data.bots)data.bots.forEach((sb,i)=>{if(bots[i]){bots[i].x=sb.x;bots[i].y=sb.y;bots[i].hp=sb.hp;bots[i].alive=sb.alive}});
-        if(data.players)Object.assign(mp.remotePlayers,data.players);
+if(data.aiKiller&&role==='survivor'){
+    if(aiKiller.tx===undefined){aiKiller.x=data.aiKiller.x;aiKiller.y=data.aiKiller.y;}
+    aiKiller.tx=data.aiKiller.x;aiKiller.ty=data.aiKiller.y;aiKiller.stun=data.aiKiller.stun||0;
+}
+if(data.bots)data.bots.forEach((sb,i)=>{if(bots[i]){
+    if(bots[i].tx===undefined){bots[i].x=sb.x;bots[i].y=sb.y;}
+    bots[i].tx=sb.x;bots[i].ty=sb.y;bots[i].hp=sb.hp;bots[i].alive=sb.alive;
+}});
+if(data.players)for(const[pid,sp]of Object.entries(data.players)){
+    if(pid===mp.myId)continue;
+    const prev=mp.remotePlayers[pid]||{x:sp.x,y:sp.y};
+    mp.remotePlayers[pid]={...sp,x:prev.x,y:prev.y,tx:sp.x,ty:sp.y};
+}
+
         if(data.end===true||data.end===false)endGame(data.end);
     }catch(e){toast('SYNC ERR: '+e.message,'#dc2626')}
     }else if(data.t==='hit'){
@@ -1312,7 +1323,7 @@ function update(dt){
         }
     }else if(role==='killer'&&player.dash>0){
         player.dash-=dt;player.x+=Math.cos(player.dashAng)*435*dt;player.y+=Math.sin(player.dashAng)*435*dt;resolveWalls(player,true);
-    }else if(player.stun<=0){
+} else if (player.stun <= 0 && player.alive !== false) {
         let mx=0,my=0;
         if(state==='playing'){
             if(keys['KeyW']||keys['ArrowUp'])my--;if(keys['KeyS']||keys['ArrowDown'])my++;if(keys['KeyA']||keys['ArrowLeft'])mx--;if(keys['KeyD']||keys['ArrowRight'])mx++;
@@ -1344,14 +1355,14 @@ function update(dt){
 
     }
 
-    activeGen=-1;
-    if(role==='survivor')for(let i=0;i<gens.length;i++)if(!gens[i].done&&Math.hypot(player.x-gens[i].x,player.y-gens[i].y)<55){activeGen=i;break}
+activeGen = -1;
+if(role==='survivor'&&player.alive!==false)for(let i=0;i<gens.length;i++)
     const pr=document.getElementById('interact-prompt');
     if(activeGen!==-1&&state==='playing'){pr.style.display='block';pr.textContent=`⚡ ЧИНИТЬ (${gens[activeGen].stages}/4)`}else pr.style.display='none';
 
     for(let i=pizzas.length-1;i>=0;i--){
     const p=pizzas[i];p.t-=dt;if(p.t<=0){pizzas.splice(i,1);continue}
-    if(role==='survivor'&&p.owner!=='player'&&Math.hypot(player.x-p.x,player.y-p.y)<35&&player.hp<player.maxHp){player.hp=Math.min(player.maxHp,player.hp+p.heal);playSFX('pizza');toast(`ПИЦЦА: +${p.heal} HP!`,'#16a34a');pizzas.splice(i,1);continue}
+    if(role==='survivor'&&player.alive!==false&&p.owner!=='player'&&Math.hypot(player.x-p.x,player.y-p.y)<35&&player.hp<player.maxHp){
 for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p.x,b.y-p.y)<34){b.hp=Math.min(b.maxHp,b.hp+p.heal);playSFX('pizza');pizzas.splice(i,1);break}
 
 }
@@ -1687,6 +1698,20 @@ function updateHUD(){
 }
 
 function endGame(win){
+if (mp.active && mp.isHost && !win) {
+    player.alive = false;
+    player.hp = 0;
+    const anyRemoteAlive = Object.values(mp.remotePlayers).some(p => p.id !== 'host' && p.role === 'survivor' && p.alive);
+    const anyBotAlive = bots.some(b => b.alive);
+    if ((anyRemoteAlive || anyBotAlive) && timer > 0) {
+        toast('ВЫ ПОГИБЛИ! НАБЛЮДАЕМ ЗА ОСТАЛЬНЫМИ...', '#dc2626');
+        return; // Не останавливаем матч — ноутбук продолжает рассылать координаты на телефон!
+    }
+}
+if (mp.active && mp.isHost) {
+    mpBroadcast({ t: 'gameover', win, gensFixed, eliminated, survivedTime: Math.floor(survivedTime) });
+}
+
     if(state==='gameover')return;
     state='gameover';closeMassAim(false);lmsActive=false;lmsIntroDone=false;chaseActive=false;chaseLayer=0;
     document.getElementById('eye-blur-overlay').style.display='none';
@@ -1738,6 +1763,25 @@ function endGame(win){
 
 function draw(){
     const m=MAPS[mapKey];
+if (mp.active && !mp.isHost) {
+    if (aiKiller.tx !== undefined) {
+        aiKiller.x += (aiKiller.tx - aiKiller.x) * 0.25;
+        aiKiller.y += (aiKiller.ty - aiKiller.y) * 0.25;
+    }
+    for (const b of bots) {
+        if (b.tx !== undefined) {
+            b.x += (b.tx - b.x) * 0.25;
+            b.y += (b.ty - b.y) * 0.25;
+        }
+    }
+    for (const rp of Object.values(mp.remotePlayers)) {
+        if (rp.tx !== undefined) {
+            rp.x += (rp.tx - rp.x) * 0.25;
+            rp.y += (rp.ty - rp.y) * 0.25;
+        }
+    }
+}
+
     ctx.fillStyle='#09090b';ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.save();ctx.translate(canvas.width/2-player.x,canvas.height/2-player.y);
     ctx.fillStyle=m.floor;ctx.fillRect(0,0,WORLD,WORLD);
