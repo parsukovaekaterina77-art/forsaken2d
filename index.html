@@ -1847,13 +1847,15 @@ function drawKiller(x,y,r,color,name,stun,id=''){
 
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
-document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&mp.active&&mp.client){
-        const ch=mp.isHost?'to_host':'to_guests';
-        try{mp.client.subscribe(`fsk2d/${mp.roomCode}/${ch}`,{qos:0})}catch(e){}
-        if(!mp.isHost)mpSendToHost({t:'hello',nick:mpMyNick(),survKey,killKey});
-    }
-});
+let last=performance.now();
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
+
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+
 
 requestAnimationFrame(loop);
 })();
