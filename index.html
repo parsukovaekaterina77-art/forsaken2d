@@ -1084,7 +1084,13 @@ function mpOnClientData(data){
     if(data.t==='lobby'){
         mp.players=data.players;mp.killerMode=data.killerMode;mp.guestKillerId=data.guestKillerId;mp.botCount=data.botCount;mapKey=data.mapKey;
         mpRenderLobby();
-    }else if(data.t==='start'){
+}else if(data.t==='start'){
+    mp.killerMode=data.killerMode;mp.guestKillerId=data.guestKillerId;mp.botCount=data.botCount;mapKey=data.mapKey;mp.players=data.players;
+    role=mpMyActualRole();
+    killKey=data.aiKillId||killKey;
+    document.getElementById('mp-modal').style.display='none';
+    startGame(data.aiKillId);
+
         mp.killerMode=data.killerMode;mp.guestKillerId=data.guestKillerId;mp.botCount=data.botCount;mapKey=data.mapKey;mp.players=data.players;
         role=mpMyActualRole();
 	killKey=data.aiKillId||killKey;
@@ -1122,6 +1128,15 @@ if(data.players)for(const[pid,sp]of Object.entries(data.players)){
 }
 
 bindTap(document.getElementById('mp-start-btn'),()=>{
+    if(!mp.isHost)return;
+    role=mpMyActualRole();
+    const kKeys=Object.keys(KILLERS);
+    const chosenAiKill=kKeys[Math.floor(Math.random()*kKeys.length)];
+    mpBroadcast({t:'start',killerMode:mp.killerMode,guestKillerId:mp.guestKillerId,botCount:mp.botCount,mapKey,players:mp.players,aiKillId:chosenAiKill});
+    document.getElementById('mp-modal').style.display='none';
+    startGame(chosenAiKill);
+});
+
 
     if(!mp.isHost)return;
     role=mpMyActualRole();
