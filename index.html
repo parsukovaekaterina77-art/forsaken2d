@@ -114,7 +114,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .acc-input{width:100%;padding:11px;border-radius:10px;border:1px solid #3f3f46;background:#09090b;color:#fff;font-size:13px;font-weight:700;margin-bottom:9px;outline:none}
 .acc-input:focus{border-color:#60a5fa}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" defer></script>
 
 </head>
 <body>
@@ -834,16 +833,16 @@ const aliveTotal=(role==='survivor'?(player.hp>0?1:0):0)+bots.filter(b=>b.alive)
         toast(isPlead?'🎹 LAST MAN STANDING: PLEAD (37 СЕКУНД)!':'🔥 LAST MAN STANDING — 27 СЕКУНД!','#ca8a04');
     }
 }
-/* === ПРЯМОЙ P2P МУЛЬТИПЛЕЕР (PEERJS) === */
-const mp = { active: false, isHost: false, peer: null, conns: {}, hostConn: null, roomCode: '', myId: 'host', killerMode: 'host', guestKillerId: '', botCount: 3, players: {}, remotePlayers: {}, lastSync: 0 };
+/* === FIREBASE REALTIME DATABASE МУЛЬТИПЛЕЕР (БЕЗ VPN И ЗАМОРОЗКИ) === */
+const FB_DB = 'https://firebaseio.com';
+const mp = { active: false, isHost: false, timerId: null, roomCode: '', myId: 'host', killerMode: 'host', guestKillerId: '', botCount: 3, players: {}, remotePlayers: {}, lastSync: 0, lastEvId: '', busy: false };
 const mpMyNick = () => (typeof currentUser !== 'undefined' && currentUser) ? currentUser : 'Игрок_' + Math.floor(100 + Math.random() * 899);
 
 function mpDisconnect() {
-    try { Object.values(mp.conns).forEach(c => c.close()); } catch (e) {}
-    try { if (mp.hostConn) mp.hostConn.close(); } catch (e) {}
-    try { if (mp.peer) mp.peer.destroy(); } catch (e) {}
-    mp.active = false; mp.isHost = false; mp.peer = null; mp.conns = {}; mp.hostConn = null; mp.players = {}; mp.remotePlayers = {};
+    if (mp.timerId) { clearInterval(mp.timerId); mp.timerId = null; }
+    mp.active = false; mp.isHost = false; mp.players = {}; mp.remotePlayers = {}; mp.busy = false;
 }
+
 function mpResetUI() {
     mpDisconnect();
     document.getElementById('mp-connect-box').style.display = 'block';
@@ -851,15 +850,32 @@ function mpResetUI() {
     document.getElementById('mp-code-input').value = '';
 }
 
+function fbReq(path, method = 'GET', body = null) {
+    const opt = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body !== null) opt.body = JSON.stringify(body);
+    return fetch(`${FB_DB}/rooms/${mp.roomCode}${path}.json`, opt).then(r => r.ok ? r.json() : null).catch(() => null);
+}
 
 function mpBroadcast(msg) {
     if (!mp.active || !mp.isHost) return;
-    Object.values(mp.conns).forEach(c => { if (c && c.open) try { c.send(msg); } catch (e) {} });
+    if (msg.t === 'lobby') {
+        fbReq('/lobby', 'PUT', msg);
+    } else if (msg.t === 'start') {
+        fbReq('/start', 'PUT', { ...msg, _id: Date.now() + '_' + Math.random() });
+    } else if (msg.t === 'state') {
+        fbReq('/state', 'PUT', msg);
+    } else {
+        fbReq('/hostEv', 'PUT', { ...msg, _id: Date.now() + '_' + Math.random() });
+    }
 }
 
 function mpSendToHost(msg) {
     if (!mp.active || mp.isHost) return;
-    if (mp.hostConn && mp.hostConn.open) try { mp.hostConn.send({ _from: mp.myId, ...msg }); } catch (e) {}
+    if (msg.t === 'pos' && msg.p) {
+        fbReq(`/pos/${mp.myId}`, 'PUT', msg.p);
+    } else {
+        fbReq(`/guests/${mp.myId}`, 'PATCH', { nick: msg.nick || mpMyNick(), survKey: msg.survKey || survKey, killKey: msg.killKey || killKey, ev: { ...msg, _from: mp.myId, _id: Date.now() + '_' + Math.random() } });
+    }
 }
 
 function mpMyActualRole() {
@@ -873,62 +889,94 @@ function mpSyncLobbyState() {
     mpBroadcast({ t: 'lobby', players: mp.players, killerMode: mp.killerMode, guestKillerId: mp.guestKillerId, botCount: mp.botCount, mapKey });
 }
 
-bindTap(document.getElementById('mp-host-btn'), () => {
-    if (typeof Peer === 'undefined') { toast('БИБЛИОТЕКА СЕТИ ГРУЗИТСЯ...', '#ca8a04'); return; }
+function mpStartPoll() {
+    if (mp.timerId) clearInterval(mp.timerId);
+    const seen = new Set();
+    mp.timerId = setInterval(async () => {
+        if (!mp.active || mp.busy) return;
+        mp.busy = true;
+        try {
+            if (mp.isHost) {
+                const [guests, posMap] = await Promise.all([fbReq('/guests'), fbReq('/pos')]);
+                let lobbyChanged = false;
+                if (guests) {
+                    for (const [gid, g] of Object.entries(guests)) {
+                        if (!g) continue;
+                        if (!mp.players[gid] || mp.players[gid].survKey !== g.survKey || mp.players[gid].killKey !== g.killKey) {
+                            mp.players[gid] = { id: gid, nick: g.nick || gid, survKey: g.survKey || 'noob', killKey: g.killKey || 'coolkidd' };
+                            lobbyChanged = true;
+                        }
+                        if (g.ev && g.ev._id && !seen.has(g.ev._id)) {
+                            seen.add(g.ev._id);
+                            if (typeof mpOnHostData === 'function') mpOnHostData(gid, g.ev);
+                        }
+                    }
+                }
+                if (lobbyChanged) { mpSyncLobbyState(); if (typeof mpRenderLobby === 'function') mpRenderLobby(); }
+                if (posMap && typeof mpOnHostData === 'function') {
+                    for (const [gid, p] of Object.entries(posMap)) {
+                        if (p && gid !== 'host') mpOnHostData(gid, { t: 'pos', p });
+                    }
+                }
+            } else {
+                const room = await fbReq('');
+                if (!room) return;
+                if (room.lobby && state === 'menu' && typeof mpOnClientData === 'function') mpOnClientData(room.lobby);
+                if (room.start && room.start._id && !seen.has(room.start._id)) {
+                    seen.add(room.start._id);
+                    if (typeof mpOnClientData === 'function') mpOnClientData(room.start);
+                }
+                if (room.state && state !== 'menu' && typeof mpOnClientData === 'function') mpOnClientData(room.state);
+                if (room.hostEv && room.hostEv._id && !seen.has(room.hostEv._id)) {
+                    seen.add(room.hostEv._id);
+                    if (typeof mpOnClientData === 'function') mpOnClientData(room.hostEv);
+                }
+            }
+        } finally {
+            mp.busy = false;
+        }
+    }, 150);
+}
+
+bindTap(document.getElementById('mp-host-btn'), async () => {
     mpDisconnect();
     const code = String(Math.floor(1000 + Math.random() * 9000));
-    toast('СОЗДАНИЕ P2P-КОМНАТЫ...', '#2563eb');
-    const peer = new Peer('fsk2d-' + code, { host: 'peer.algesten.se', port: 443, secure: true });
-
-    mp.peer = peer;
-    peer.on('open', () => {
-        mp.active = true; mp.isHost = true; mp.myId = 'host'; mp.roomCode = code;
-        mp.players = { host: { id: 'host', nick: mpMyNick(), survKey, killKey } };
-        document.getElementById('mp-connect-box').style.display = 'none';
-        document.getElementById('mp-room-box').style.display = 'block';
-        document.getElementById('mp-room-code').textContent = code;
-        document.getElementById('mp-host-settings').style.display = 'block';
-        document.getElementById('mp-start-btn').style.display = 'block';
-        document.getElementById('mp-wait-text').style.display = 'none';
-        if (typeof mpRenderLobby === 'function') mpRenderLobby();
-    });
-    peer.on('connection', conn => {
-        conn.on('data', d => { if (d && d._from) { mp.conns[d._from] = conn; mpOnHostData(d._from, d); } });
-        conn.on('close', () => {
-            const leftId = Object.keys(mp.conns).find(k => mp.conns[k] === conn);
-            if (leftId) { delete mp.conns[leftId]; delete mp.players[leftId]; delete mp.remotePlayers[leftId]; mpSyncLobby(); if (typeof mpRenderLobby === 'function') mpRenderLobby(); }
-        });
-    });
-    peer.on('error', () => { toast('ОШИБКА СОЗДАНИЯ КОМНАТЫ', '#dc2626'); mpDisconnect(); });
+    mp.roomCode = code; mp.active = true; mp.isHost = true; mp.myId = 'host';
+    mp.players = { host: { id: 'host', nick: mpMyNick(), survKey, killKey } };
+    toast('СОЗДАНИЕ КОМНАТЫ...', '#2563eb');
+    const res = await fbReq('', 'PUT', { created: Date.now(), lobby: { t: 'lobby', players: mp.players, killerMode: mp.killerMode, guestKillerId: mp.guestKillerId, botCount: mp.botCount, mapKey } });
+    if (!res) { toast('ОШИБКА ДОСТУПА К FIREBASE (ПРОВЕРЬ RULES)', '#dc2626'); mpDisconnect(); return; }
+    document.getElementById('mp-connect-box').style.display = 'none';
+    document.getElementById('mp-room-box').style.display = 'block';
+    document.getElementById('mp-room-code').textContent = code;
+    document.getElementById('mp-host-settings').style.display = 'block';
+    document.getElementById('mp-start-btn').style.display = 'block';
+    document.getElementById('mp-wait-text').style.display = 'none';
+    if (typeof mpRenderLobby === 'function') mpRenderLobby();
+    mpStartPoll();
+    toast('КОМНАТА СОЗДАНА: ' + code, '#16a34a');
 });
 
-bindTap(document.getElementById('mp-join-btn'), () => {
+bindTap(document.getElementById('mp-join-btn'), async () => {
     const code = document.getElementById('mp-code-input').value.trim().toUpperCase();
     if (code.length < 4) { toast('ВВЕДИТЕ 4-ЗНАЧНЫЙ КОД!', '#dc2626'); return; }
-    if (typeof Peer === 'undefined') { toast('БИБЛИОТЕКА СЕТИ ГРУЗИТСЯ...', '#ca8a04'); return; }
     mpDisconnect();
+    mp.roomCode = code;
+    toast('ПОИСК КОМНАТЫ...', '#2563eb');
+    const lobby = await fbReq('/lobby');
+    if (!lobby) { toast('КОМНАТА ' + code + ' НЕ НАЙДЕНА!', '#dc2626'); mpDisconnect(); return; }
     const gid = 'g_' + Math.random().toString(16).slice(2, 7);
-    toast('ПОДКЛЮЧЕНИЕ К ИГРОКУ...', '#2563eb');
-    const peer = new Peer({ host: 'peer.algesten.se', port: 443, secure: true });
-
-    mp.peer = peer;
-    peer.on('open', () => {
-        const conn = peer.connect('fsk2d-' + code, { reliable: true });
-        mp.hostConn = conn;
-        conn.on('open', () => {
-            mp.active = true; mp.isHost = false; mp.myId = gid; mp.roomCode = code;
-            document.getElementById('mp-connect-box').style.display = 'none';
-            document.getElementById('mp-room-box').style.display = 'block';
-            document.getElementById('mp-room-code').textContent = code;
-            document.getElementById('mp-host-settings').style.display = 'none';
-            document.getElementById('mp-start-btn').style.display = 'none';
-            document.getElementById('mp-wait-text').style.display = 'block';
-            mpSendToHost({ t: 'hello', nick: mpMyNick(), survKey, killKey });
-        });
-        conn.on('data', d => { if (d) mpOnClientData(d); });
-        conn.on('close', () => { toast('СВЯЗЬ С ХОСТОМ ПРЕРВАНА', '#dc2626'); mpDisconnect(); });
-    });
-    peer.on('error', () => { toast('КОМНАТА НЕ НАЙДЕНА', '#dc2626'); mpDisconnect(); });
+    mp.active = true; mp.isHost = false; mp.myId = gid;
+    await fbReq(`/guests/${gid}`, 'PUT', { nick: mpMyNick(), survKey, killKey });
+    document.getElementById('mp-connect-box').style.display = 'none';
+    document.getElementById('mp-room-box').style.display = 'block';
+    document.getElementById('mp-room-code').textContent = code;
+    document.getElementById('mp-host-settings').style.display = 'none';
+    document.getElementById('mp-start-btn').style.display = 'none';
+    document.getElementById('mp-wait-text').style.display = 'block';
+    if (typeof mpOnClientData === 'function') mpOnClientData(lobby);
+    mpStartPoll();
+    toast('ПОДКЛЮЧЕНО К КОМНАТЕ ' + code + '!', '#16a34a');
 });
 
 ['host','guest','bot'].forEach(m=>{
