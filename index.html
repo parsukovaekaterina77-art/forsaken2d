@@ -1845,7 +1845,7 @@ function drawKiller(x,y,r,color,name,stun,id=''){
     ctx.fillStyle='#fca5a5';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(stun>0?'💫 СТАН':name,x,y-r-8);
 }
 
-let last=performance.now();
+last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
 
 requestAnimationFrame(loop);
