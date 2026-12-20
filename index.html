@@ -889,6 +889,58 @@ function mpSyncLobbyState() {
     mpBroadcast({ t: 'lobby', players: mp.players, killerMode: mp.killerMode, guestKillerId: mp.guestKillerId, botCount: mp.botCount, mapKey });
 }
 
+function mpRenderLobby() {
+    const listEl = document.getElementById('mp-players-list');
+    const pArr = Object.values(mp.players || {});
+    const cntEl = document.getElementById('mp-player-count');
+    if (cntEl) cntEl.textContent = pArr.length;
+
+    if (mp.isHost) {
+        const guests = pArr.filter(p => p.id !== 'host');
+        if (mp.killerMode === 'guest' && !guests.some(g => g.id === mp.guestKillerId)) {
+            mp.guestKillerId = guests.length ? guests[0].id : '';
+        }
+        const sel = document.getElementById('mp-guest-killer-select');
+        if (sel) {
+            sel.innerHTML = guests.length
+                ? guests.map(g => `<option value="${g.id}" ${g.id === mp.guestKillerId ? 'selected' : ''}>${g.nick}</option>`).join('')
+                : '<option value="">Нет подключённых игроков</option>';
+        }
+        const row = document.getElementById('mp-guest-killer-row');
+        if (row) row.style.display = (mp.killerMode === 'guest') ? 'block' : 'none';
+    }
+
+    if (listEl) {
+        listEl.innerHTML = pArr.map(p => {
+            const isK = (mp.killerMode === 'host' && p.id === 'host') || (mp.killerMode === 'guest' && p.id === mp.guestKillerId);
+            const ch = isK ? (KILLERS[p.killKey] || KILLERS.coolkidd) : (SURVIVORS[p.survKey] || SURVIVORS.noob);
+            return `<div>${p.id === 'host' ? '👑' : '👤'} <b>${p.nick}</b> — <span style="color:${isK ? '#f87171' : '#93c5fd'}">${isK ? '🔪 Убийца' : '🏃 Выживший'} (${ch.emoji} ${ch.name})</span></div>`;
+        }).join('');
+    }
+
+    const myRole = mpMyActualRole();
+    const charGrid = document.getElementById('mp-char-grid');
+    if (charGrid) {
+        charGrid.innerHTML = myRole === 'killer'
+            ? Object.entries(KILLERS).map(([k, v]) => `<div class="card-item ${killKey === k ? 'sel-kill' : ''}" data-mpchar="${k}"><div class="card-emoji">${v.emoji}</div><div class="card-name">${v.name}</div><div class="card-desc">${v.desc || ''}</div></div>`).join('')
+            : Object.entries(SURVIVORS).map(([k, v]) => `<div class="card-item ${survKey === k ? 'sel-surv' : ''}" data-mpchar="${k}"><div class="card-emoji">${v.emoji}</div><div class="card-name">${v.name}</div><div class="card-desc">${v.desc || ''}</div></div>`).join('');
+        charGrid.querySelectorAll('[data-mpchar]').forEach(el => bindTap(el, () => {
+            const k = el.dataset.mpchar;
+            if (myRole === 'killer') killKey = k; else survKey = k;
+            if (mp.isHost) { mp.players.host.killKey = killKey; mp.players.host.survKey = survKey; mpSyncLobbyState(); }
+            else { mpSendToHost({ t: 'char', nick: mpMyNick(), killKey, survKey }); }
+            mpRenderLobby();
+        }));
+    }
+
+    const mapGrid = document.getElementById('mp-map-grid');
+    if (mp.isHost && mapGrid) {
+        mapGrid.innerHTML = Object.entries(MAPS).map(([k, v]) => `<div class="card-item ${mapKey === k ? 'sel-map' : ''}" data-mpmap="${k}"><div class="card-emoji">${v.emoji || '🗺️'}</div><div class="card-name">${v.name}</div></div>`).join('');
+        mapGrid.querySelectorAll('[data-mpmap]').forEach(el => bindTap(el, () => { mapKey = el.dataset.mpmap; mpSyncLobbyState(); mpRenderLobby(); }));
+    }
+}
+
+
 function mpStartPoll() {
     if (mp.timerId) clearInterval(mp.timerId);
     const seen = new Set();
