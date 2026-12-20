@@ -1121,9 +1121,6 @@ if(data.players)for(const[pid,sp]of Object.entries(data.players)){
     }
 }
 
-    }
-}
-
 bindTap(document.getElementById('mp-start-btn'),()=>{
 
     if(!mp.isHost)return;
@@ -1854,7 +1851,7 @@ function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);d
 
 requestAnimationFrame(loop);
 }
-}
+})();
 </script>
 </body>
 </html>
