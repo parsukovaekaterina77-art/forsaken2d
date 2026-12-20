@@ -1358,7 +1358,6 @@ function update(dt){
 activeGen = -1;
 if(role==='survivor'&&player.alive!==false)for(let i=0;i<gens.length;i++)if(!gens[i].done&&Math.hypot(player.x-gens[i].x,player.y-gens[i].y)<55){activeGen=i;break;}
 const pr=document.getElementById('interact-prompt');
-    const pr=document.getElementById('interact-prompt');
     if(activeGen!==-1&&state==='playing'){pr.style.display='block';pr.textContent=`⚡ ЧИНИТЬ (${gens[activeGen].stages}/4)`}else pr.style.display='none';
 
     for(let i=pizzas.length-1;i>=0;i--){
