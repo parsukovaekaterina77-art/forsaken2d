@@ -1121,7 +1121,11 @@ if(data.players)for(const[pid,sp]of Object.entries(data.players)){
     }
 }
 
+    }
+}
+
 bindTap(document.getElementById('mp-start-btn'),()=>{
+
     if(!mp.isHost)return;
     role=mpMyActualRole();
     const kKeys=Object.keys(KILLERS);
