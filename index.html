@@ -1169,7 +1169,9 @@ function startGame(forcedAiKillId){
         document.getElementById('right-hud-title').textContent='ОХОТНИК';document.getElementById('target-label').textContent='ЦЕЛЬ:';
         setBtns(c.q,c.f,null);
         const kKeys=Object.keys(KILLERS);
-let randK=KILLERS[forcedAiKillId||kKeys[Math.floor(Math.random()*kKeys.length)]]
+const validKillId=(typeof forcedAiKillId==='string'&&KILLERS[forcedAiKillId])?forcedAiKillId:kKeys[Math.floor(Math.random()*kKeys.length)];
+let randK=KILLERS[validKillId];
+
 ;if(mp.active&&mp.killerMode==='guest'){
     const gk=mp.players[mp.guestKillerId];
     if(gk&&KILLERS[gk.killKey])randK=KILLERS[gk.killKey];
@@ -1399,12 +1401,10 @@ const pr=document.getElementById('interact-prompt');
 
     for(let i=particles.length-1;i>=0;i--){particles[i].x+=particles[i].vx*dt;particles[i].y+=particles[i].vy*dt;particles[i].t-=dt;if(particles[i].t<=0)particles.splice(i,1)}
         if(mp.active){
-        mp.lastSync+=dt;
-        if(        mp.lastSync+=dt;
-        if(mp.lastSync>=0.04){
-            mp.lastSync=0;
-){
-            mp.lastSync=0;
+            mp.lastSync+=dt;
+            if(mp.lastSync>=0.04){
+                mp.lastSync=0;
+
             const myChar=role==='killer'?KILLERS[killKey]:SURVIVORS[survKey];
             const mySnap={id:mp.myId,nick:mpMyNick(),role,x:player.x,y:player.y,r:player.r,hp:player.hp,maxHp:player.maxHp,alive:player.hp>0,stun:player.stun,color:myChar.color||myChar.torso||'#3b82f6',head:myChar.head||'#fde047',name:myChar.name,killId:killKey};
             if(mp.isHost){
