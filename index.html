@@ -327,6 +327,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
             <span style="font-size:17px;font-weight:900;color:#60a5fa">🌐 ОНЛАЙН-ЛОББИ</span>
             <button type="button" class="back-btn" id="back-from-mp">← В меню</button>
         </div>
+        <div style="background:rgba(234,179,8,.14);border:1px solid rgba(250,204,21,.45);color:#fde047;border-radius:10px;padding:7px 10px;font-size:10px;font-weight:700;margin-bottom:10px;text-align:left;line-height:1.35">
+            ⚠️ <b>Внимание:</b> В мультиплеере прогресс, статистика и достижения <b>не сохраняются</b> (во избежание накрутки).
+        </div>
+
 
         <div id="mp-connect-box">
             <div style="font-size:11px;color:#a1a1aa;margin-bottom:10px">Создайте комнату как Главный (Хост) или введите 4-значный код друга для подключения:</div>
@@ -1116,7 +1120,10 @@ if(data.players)for(const[pid,sp]of Object.entries(data.players)){
 
         if(data.end===true||data.end===false)endGame(data.end);
     }catch(e){toast('SYNC ERR: '+e.message,'#dc2626')}
+    }else if(data.t==='gameover'){
+        endGame(data.win);
     }else if(data.t==='hit'){
+
         if(data.target===mp.myId&&role==='survivor'&&(player.inv||0)<=0&&(player.shield||0)<=0){
     player.hp=Math.max(0,player.hp-data.dmg);player.inv=1.2;playSFX('slash');
             toast(`УДАР УБИЙЦЫ (-${data.dmg} HP)!`,'#dc2626');
@@ -1544,8 +1551,8 @@ function updateAiKiller(dt){
     }
 
     const remoteTargets=mp.active?Object.values(mp.remotePlayers).filter(rp=>rp&&rp.id!==mp.myId&&rp.alive&&rp.role==='survivor'):[];
-const targets=[player,...bots.filter(b=>b.alive),...remoteTargets,...decoys];
-    if(!aiKiller.target||(!aiKiller.target.alive&&!aiKiller.target.t)||aiKiller.swTimer<=0){
+    const targets=[...(player.alive&&player.hp>0?[player]:[]),...bots.filter(b=>b.alive),...remoteTargets,...decoys];
+    if(!aiKiller.target||(aiKiller.target.id==='player'&&(!player.alive||player.hp<=0))||(!aiKiller.target.alive&&!aiKiller.target.t)||aiKiller.swTimer<=0){
         let best=null,bestScore=9999;
         for(const c of targets){
             const d=Math.hypot(c.x-aiKiller.x,c.y-aiKiller.y);
@@ -1622,10 +1629,16 @@ const targets=[player,...bots.filter(b=>b.alive),...remoteTargets,...decoys];
     resolveWalls(aiKiller,true);
 
 
-    if(Math.hypot(player.x-aiKiller.x,player.y-aiKiller.y)<aiKiller.r+player.r+8&&aiKiller.atkCd<=0){
+    if(player.alive&&player.hp>0&&Math.hypot(player.x-aiKiller.x,player.y-aiKiller.y)<aiKiller.r+player.r+8&&aiKiller.atkCd<=0){
         aiKiller.atkCd=1.8;if(state==='puzzle')closePuzzle();
         if(player.invuln<=0){const dmg=player.shield>0?8:(aiKiller.dmg+4);player.hp=Math.max(0,player.hp-dmg);player.invuln=1.3;player.buff=1.8;playSFX('slash');toast(`УДАР ${aiKiller.name.toUpperCase()} (-${dmg} HP)!`,'#dc2626');if(player.hp<=0)endGame(false)}
     }
+    if(mp.active&&mp.isHost&&role==='survivor'&&(!player.alive||player.hp<=0)){
+        const anyRemoteAlive=Object.values(mp.remotePlayers).some(p=>p&&p.id!=='host'&&p.role==='survivor'&&p.alive&&p.hp>0);
+        const anyBotAlive=bots.some(b=>b.alive);
+        if(!anyRemoteAlive&&!anyBotAlive)endGame(false);
+    }
+
     for(const b of bots)if(b.alive&&Math.hypot(b.x-aiKiller.x,b.y-aiKiller.y)<aiKiller.r+b.r+8&&aiKiller.atkCd<=0){
         aiKiller.atkCd=1.8;b.hp-=(aiKiller.dmg+4);playSFX('slash');
         if(b.hp<=0){b.alive=false;aiKiller.target=null;if(!lmsActive)timer+=15;toast(`${b.name} ПОГИБ!`,'#991b1b');checkLMS()}
@@ -1711,16 +1724,22 @@ function endGame(win){
 if (mp.active && mp.isHost && !win) {
     player.alive = false;
     player.hp = 0;
-    const anyRemoteAlive = Object.values(mp.remotePlayers).some(p => p.id !== 'host' && p.role === 'survivor' && p.alive);
+    if (aiKiller && aiKiller.target && aiKiller.target.id === 'player') aiKiller.target = null;
+    checkLMS();
+    const anyRemoteAlive = Object.values(mp.remotePlayers).some(p => p && p.id !== 'host' && p.role === 'survivor' && p.alive && p.hp > 0);
     const anyBotAlive = bots.some(b => b.alive);
     if ((anyRemoteAlive || anyBotAlive) && timer > 0) {
-        toast('ВЫ ПОГИБЛИ! НАБЛЮДАЕМ ЗА ОСТАЛЬНЫМИ...', '#dc2626');
-        return; // Не останавливаем матч — ноутбук продолжает рассылать координаты на телефон!
+        if (!player.spectating) {
+            player.spectating = true;
+            toast('ВЫ ПОГИБЛИ! НАБЛЮДАЕМ ЗА ОСТАЛЬНЫМИ...', '#dc2626');
+        }
+        return;
     }
 }
 if (mp.active && mp.isHost) {
     mpBroadcast({ t: 'gameover', win, gensFixed, eliminated, survivedTime: Math.floor(survivedTime) });
 }
+
 
     if(state==='gameover')return;
     state='gameover';closeMassAim(false);lmsActive=false;lmsIntroDone=false;chaseActive=false;chaseLayer=0;
@@ -1728,8 +1747,10 @@ if (mp.active && mp.isHost) {
     document.getElementById('lms-vignette').style.display='none';
     document.getElementById('puzzle-modal').style.display='none';
 
-        let newAchs=[];
-    savedStats.gensTotal=(savedStats.gensTotal||0)+gensFixed;
+    let newAchs=[];
+    if(!mp.active){
+        savedStats.gensTotal=(savedStats.gensTotal||0)+gensFixed;
+
         if(role==='survivor'){
         if(survivedTime>(savedStats.bestTime||0))savedStats.bestTime=survivedTime;
         if(win){
@@ -1761,14 +1782,14 @@ if (mp.active && mp.isHost) {
             savedStats.losses=(savedStats.losses||0)+1;
         }
     }
-    saveStats();
-
+        saveStats();
+    }
 
     showModal('gameover-modal');
     document.getElementById('end-title').textContent=win?'ПОБЕДА!':'ПОРАЖЕНИЕ';
     document.getElementById('end-title').style.color=win?'#22c55e':'#ef4444';
     document.getElementById('end-desc').textContent=role==='survivor'?(win?'Вы пережили кошмар Forsaken!':'Охотник настиг вас.'):(win?'Все 6 выживших устранены!':'Выжившие продержались до конца таймера.');
-    document.getElementById('end-stats').innerHTML=`Карта: <b>${MAPS[mapKey].name}</b> | Генераторов: <b>${gensFixed}/5</b><br>${role==='killer'?`Устранено: <b>${eliminated}/6</b>`:`Выжило союзников: <b>${bots.filter(b=>b.alive).length}/${bots.length}</b>`}${newAchs.length?`<br><span style="color:#facc15">🏆 Новое достижение: <b>${newAchs.join(', ')}</b></span>`:''}`;
+    document.getElementById('end-stats').innerHTML=`Карта: <b>${MAPS[mapKey].name}</b> | Генераторов: <b>${gensFixed}/5</b><br>${role==='killer'?`Устранено: <b>${eliminated}/6</b>`:`Выжило союзников: <b>${bots.filter(b=>b.alive).length}/${bots.length}</b>`}${mp.active?'<br><span style="color:#fde047">⚠️ Сетевой матч — статистика и достижения не учитываются</span>':''}${newAchs.length?`<br><span style="color:#facc15">🏆 Новое достижение: <b>${newAchs.join(', ')}</b></span>`:''}`;
 }
 
 function draw(){
