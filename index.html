@@ -1138,14 +1138,6 @@ bindTap(document.getElementById('mp-start-btn'),()=>{
 });
 
 
-    if(!mp.isHost)return;
-    role=mpMyActualRole();
-    const kKeys=Object.keys(KILLERS);
-    const chosenAiKill=kKeys[Math.floor(Math.random()*kKeys.length)];
-    mpBroadcast({t:'start',killerMode:mp.killerMode,guestKillerId:mp.guestKillerId,botCount:mp.botCount,mapKey,players:mp.players,aiKillId:chosenAiKill});
-    startGame(chosenAiKill);
-});
-
 function startGame(forcedAiKillId){
     initAudio();resize();
     const m=MAPS[mapKey];
@@ -1290,7 +1282,7 @@ function renderFuses(){
 function advanceGenStage(){
     const g=gens[activeGen];if(!g)return;
     g.stages++;g.botProg=g.stages/4;if(!lmsActive)timer=Math.max(5,timer-3);
-    if(g.stages>=4){ша
+    if(g.stages>=4){
         g.done=true;g.stages=4;g.botProg=1;gensFixed++;updatePips();playSFX('gen');
         particlesAt(g.x,g.y,'#22c55e',25);toast(`ГЕНЕРАТОР ЗАПУЩЕН (${gensFixed}/5)!`,'#16a34a');closePuzzle();
     }else{playSFX('pizza');toast(`ЭТАП ${g.stages}/4!`,'#16a34a');setupReworkStage()}
@@ -1377,11 +1369,13 @@ const pr=document.getElementById('interact-prompt');
     if(activeGen!==-1&&state==='playing'){pr.style.display='block';pr.textContent=`⚡ ЧИНИТЬ (${gens[activeGen].stages}/4)`}else pr.style.display='none';
 
     for(let i=pizzas.length-1;i>=0;i--){
-    const p=pizzas[i];p.t-=dt;if(p.t<=0){pizzas.splice(i,1);continue}
-    if(role==='survivor'&&player.alive!==false&&p.owner!=='player'&&Math.hypot(player.x-p.x,player.y-p.y)<35&&player.hp<player.maxHp){
-for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p.x,b.y-p.y)<34){b.hp=Math.min(b.maxHp,b.hp+p.heal);playSFX('pizza');pizzas.splice(i,1);break}
+        const p=pizzas[i];p.t-=dt;if(p.t<=0){pizzas.splice(i,1);continue}
+        if(role==='survivor'&&player.alive!==false&&p.owner!=='player'&&Math.hypot(player.x-p.x,player.y-p.y)<35&&player.hp<player.maxHp){
+            player.hp=Math.min(player.maxHp,player.hp+p.heal);playSFX('pizza');toast(`ПИЦЦА: +${p.heal} HP!`,'#16a34a');pizzas.splice(i,1);continue;
+        }
+        for(const b of bots)if(b.alive&&p.owner!==b.id&&b.hp<b.maxHp-8&&Math.hypot(b.x-p.x,b.y-p.y)<34){b.hp=Math.min(b.maxHp,b.hp+p.heal);playSFX('pizza');pizzas.splice(i,1);break}
+    }
 
-}
 
 
 
@@ -1861,14 +1855,14 @@ function drawKiller(x,y,r,color,name,stun,id=''){
     ctx.fillStyle='#fca5a5';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(stun>0?'💫 СТАН':name,x,y-r-8);
 }
 
-last=performance.now();
+let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
-
 requestAnimationFrame(loop);
 })();
 </script>
 </body>
 </html>
+
 
 
 
