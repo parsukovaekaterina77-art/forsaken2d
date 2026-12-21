@@ -991,8 +991,9 @@ function mpStartPoll() {
         } finally {
             mp.busy = false;
         }
-    }, 70);
+    }, 40);
 }
+
 
 bindTap(document.getElementById('mp-host-btn'), async () => {
     mpDisconnect();
@@ -1060,10 +1061,14 @@ function mpOnHostData(cid,data){
         mp.players[cid].survKey=data.survKey;mp.players[cid].killKey=data.killKey;
         mpSyncLobbyState();mpRenderLobby();
     }else if(data.t==='pos'){
-        mp.remotePlayers[cid]=Object.assign(mp.remotePlayers[cid]||{id:cid,alive:true,hp:100,maxHp:100},data.p);
+        const prev=mp.remotePlayers[cid];
+        mp.remotePlayers[cid]=prev
+            ? Object.assign({},prev,data.p,{x:prev.x,y:prev.y,tx:data.p.x,ty:data.p.y})
+            : Object.assign({id:cid,alive:true,hp:100,maxHp:100},data.p,{tx:data.p.x,ty:data.p.y});
         if(data.p.role==='killer'){
-            aiKiller.x=data.p.x;aiKiller.y=data.p.y;aiKiller.stun=data.p.stun||0;
+            aiKiller.tx=data.p.x;aiKiller.ty=data.p.y;aiKiller.stun=data.p.stun||0;
         }
+
     }else if(data.t==='hit'){
         if(data.target==='host'&&role==='survivor'&&player.inv<=0&&player.shield<=0){
             player.hp=Math.max(0,player.hp-data.dmg);player.ivn=1.2;playSFX('slash');
@@ -1395,7 +1400,10 @@ const pr=document.getElementById('interact-prompt');
     for(let i=particles.length-1;i>=0;i--){particles[i].x+=particles[i].vx*dt;particles[i].y+=particles[i].vy*dt;particles[i].t-=dt;if(particles[i].t<=0)particles.splice(i,1)}
         if(mp.active){
         mp.lastSync+=dt;
-        if(mp.lastSync>=0.06){
+        if(        mp.lastSync+=dt;
+        if(mp.lastSync>=0.04){
+            mp.lastSync=0;
+){
             mp.lastSync=0;
             const myChar=role==='killer'?KILLERS[killKey]:SURVIVORS[survKey];
             const mySnap={id:mp.myId,nick:mpMyNick(),role,x:player.x,y:player.y,r:player.r,hp:player.hp,maxHp:player.maxHp,alive:player.hp>0,stun:player.stun,color:myChar.color||myChar.torso||'#3b82f6',head:myChar.head||'#fde047',name:myChar.name,killId:killKey};
@@ -1794,24 +1802,27 @@ if (mp.active && mp.isHost) {
 
 function draw(){
     const m=MAPS[mapKey];
-if (mp.active && !mp.isHost) {
+if (mp.active) {
     if (aiKiller.tx !== undefined) {
-        aiKiller.x += (aiKiller.tx - aiKiller.x) * 0.07;
-        aiKiller.y += (aiKiller.ty - aiKiller.y) * 0.07;
+        if (Math.hypot(aiKiller.tx - aiKiller.x, aiKiller.ty - aiKiller.y) > 250) { aiKiller.x = aiKiller.tx; aiKiller.y = aiKiller.ty; }
+        else { aiKiller.x += (aiKiller.tx - aiKiller.x) * 0.22; aiKiller.y += (aiKiller.ty - aiKiller.y) * 0.22; }
     }
-    for (const b of bots) {
-        if (b.tx !== undefined) {
-            b.x += (b.tx - b.x) * 0.07;
-            b.y += (b.ty - b.y) * 0.07;
+    if (!mp.isHost) {
+        for (const b of bots) {
+            if (b.tx !== undefined) {
+                if (Math.hypot(b.tx - b.x, b.ty - b.y) > 250) { b.x = b.tx; b.y = b.ty; }
+                else { b.x += (b.tx - b.x) * 0.22; b.y += (b.ty - b.y) * 0.22; }
+            }
         }
     }
     for (const rp of Object.values(mp.remotePlayers)) {
-        if (rp.tx !== undefined) {
-            rp.x += (rp.tx - rp.x) * 0.07;
-            rp.y += (rp.ty - rp.y) * 0.07;
+        if (rp && rp.id !== mp.myId && rp.tx !== undefined) {
+            if (Math.hypot(rp.tx - rp.x, rp.ty - rp.y) > 250) { rp.x = rp.tx; rp.y = rp.ty; }
+            else { rp.x += (rp.tx - rp.x) * 0.22; rp.y += (rp.ty - rp.y) * 0.22; }
         }
     }
 }
+
 
     ctx.fillStyle='#09090b';ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.save();ctx.translate(canvas.width/2-player.x,canvas.height/2-player.y);
