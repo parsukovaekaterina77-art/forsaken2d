@@ -13,7 +13,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #eye-blur-overlay{display:none;position:fixed;inset:0;z-index:35;pointer-events:none;backdrop-filter:blur(8px) contrast(1.15);-webkit-backdrop-filter:blur(8px) contrast(1.15);background:radial-gradient(circle,rgba(22,163,74,.18) 20%,rgba(9,9,11,.78) 95%)}
 #lms-vignette{display:none;position:fixed;inset:0;z-index:9;pointer-events:none;box-shadow:inset 0 0 65px rgba(220,38,38,.55)}
 #hud-top{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none;z-index:10}
-.hud-box{background:rgba(24,24,27,.95);border:1px solid var(--border);padding:6px 10px;border-radius:10px}
+.hud-box{background:rgba(24,24,27,.95);border:1px solid var(--border);
+padding:6px 10px;border-radius:10px}
 #timer-box{text-align:center;min-width:96px}
 #timer-box.danger{border-color:var(--red);color:#fca5a5}
 #timer-box.lms{border-color:#facc15;box-shadow:0 0 14px rgba(250,204,21,.35)}
@@ -248,8 +249,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
             <div class="section-label">3. Убийца (против 6 ботов)</div>
             <div class="grid-3" id="kill-selector">
                 <div class="card-item sel-kill" data-killer="coolkidd"><div class="card-emoji">🟥</div><div class="card-name">c00lkidd</div><div class="card-desc">Урон: 20 HP<br><b>Q:</b> Снаряд <b>F:</b> Рывок<br><b>R:</b> 2 миньона</div></div>
-                <div class="card-item" data-killer="johndoe"><div class="card-emoji">🟨</div><div class="card-name">John Doe</div><div class="card-desc">Урон: 24 HP<br><b>Q:</b> Шипы <b>F:</b> Ловушка<br><b>R:</b> Чёрный след</div></div>
+                <div class="card-item" data-killer="johndoe"><div class="card-emoji">🟨</div><div class="card-name">John Doe</div><div class="card-desc">Урон: 24 HP<br><b>Q:</b> Упр. шипы <b>F:</b> Ловушка (3с)<br><b>R:</b> 404 Error + Неудержимость</div></div>
                 <div class="card-item" data-killer="1x1x1x1"><div class="card-emoji">🟩</div><div class="card-name">1x1x1x1</div><div class="card-desc">Урон: 22 HP<br><b>Q:</b> Волна (3с)<br><b>F:</b> Оковы <b>R:</b> Глаз</div></div>
+                <div class="card-item" id="old-johndoe-card" data-killer="old_johndoe" style="display:none;border-color:#eab308"><div class="card-emoji">👑</div><div class="card-name">Old John Doe</div><div class="card-desc">Legacy (Yanks)<br><b>Q:</b> Старые шипы <b>F:</b> Ловушка<br><b>R:</b> Чёрный след</div></div>
             </div>
         </div>
         <button type="button" class="primary-btn" id="start-btn">НАЧАТЬ РАУНД</button>
@@ -599,6 +601,7 @@ function updateMusic(dt){
         musicStep++;
     }
 }
+let role='survivor',mapKey='facility',survKey='noob',killKey='coolkidd',state='menu';
 const ACC_DB_KEY='forsaken2d_accounts_v1',ACC_CUR_KEY='forsaken2d_active_user';
 const emptyStats=()=>({survWins:0,survLosses:0,killWins:0,killLosses:0,losses:0,gensTotal:0,killsTotal:0,lmsWins:0,bestTime:0,achTeam:false,achKiller:false,achSolo:false,achChicken:false,achButtons:false,achAnvil:false});
 let savedStats=emptyStats(),currentUser=null;
@@ -660,7 +663,20 @@ function renderStatsUI(){
         if(currentUser){stEl.textContent=`👤 Аккаунт: ${currentUser}`;stEl.style.color='#4ade80';inBtn.style.display='none';outBtn.style.display='inline-block'}
         else{stEl.textContent='👤 Гость (временный)';stEl.style.color='#a1a1aa';inBtn.style.display='inline-block';outBtn.style.display='none'}
     }
+    const db=getAccDB();
+    const isYanks=currentUser==='Yanks'&&db.Yanks&&db.Yanks.pass==='12096';
+    const oldCard=document.getElementById('old-johndoe-card');
+    if(oldCard){
+        oldCard.style.display=isYanks?'block':'none';
+        if(!isYanks&&killKey==='old_johndoe'){
+            killKey='johndoe';
+            document.querySelectorAll('#kill-selector .card-item').forEach(c=>c.classList.remove('sel-kill'));
+            const jdEl=document.querySelector('#kill-selector [data-killer="johndoe"]');
+            if(jdEl)jdEl.classList.add('sel-kill');
+        }
+    }
 }
+
 
 bindTap(document.getElementById('acc-login-open-btn'),()=>{
     document.getElementById('login-nick-input').value='';
@@ -731,9 +747,11 @@ const SURVIVORS={
 };
 const KILLERS={
     coolkidd:{name:'c00lkidd',emoji:'🟥',color:'#dc2626',speed:254,dmg:20,cd:1.85,q:{name:'Снаряд',icon:'🔮',cd:9},f:{name:'Рывок',icon:'💨',cd:12},r:{name:'Миньоны',icon:'🍕',cd:20}},
-    johndoe:{name:'John Doe',emoji:'🟨',color:'#ca8a04',speed:246,dmg:24,cd:2.0,q:{name:'Шипы',icon:'🌋',cd:10},f:{name:'Ловушка',icon:'🕸️',cd:14},r:{name:'След',icon:'🖤',cd:18}},
+        johndoe:{name:'John Doe',emoji:'🟨',color:'#eab308',speed:248,dmg:24,cd:1.95,q:{name:'Шипы',icon:'🌋',cd:16},f:{name:'Ловушка',icon:'🕸️',cd:15},r:{name:'404 Error',icon:'👁️',cd:20}},
+    old_johndoe:{name:'Old John Doe',emoji:'👑',color:'#ca8a04',speed:246,dmg:24,cd:2.0,q:{name:'Шипы',icon:'🌋',cd:10},f:{name:'Ловушка',icon:'🕸️',cd:14},r:{name:'След',icon:'🖤',cd:18}},
     '1x1x1x1':{name:'1x1x1x1',emoji:'🟩',color:'#16a34a',speed:250,dmg:22,cd:1.9,q:{name:'Мега-волна',icon:'🗡️',cd:12},f:{name:'Оковы',icon:'⛓️',cd:13},r:{name:'Глаз',icon:'👁️',cd:18}}
 };
+
 const WORLD=1800,PAD=40;
 const MAPS={
     facility:{name:'Комплекс',floor:'#121215',grid:'#1c1c21',wall:'#27272a',border:'#3f3f46',sSpawn:{x:900,y:900},kSpawn:{x:160,y:160},gens:[{x:900,y:760},{x:340,y:400},{x:1410,y:370},{x:340,y:1390},{x:1410,y:1410}],walls:[{x:650,y:650,w:220,h:30,t:'wall'},{x:650,y:650,w:30,h:200,t:'wall'},{x:930,y:650,w:220,h:30,t:'wall'},{x:1120,y:650,w:30,h:200,t:'wall'},{x:650,y:1120,w:220,h:30,t:'wall'},{x:930,y:1120,w:220,h:30,t:'wall'},{x:870,y:650,w:60,h:30,t:'kdoor'},{x:260,y:320,w:180,h:30,t:'wall'},{x:260,y:320,w:30,h:180,t:'wall'},{x:1300,y:280,w:240,h:30,t:'wall'},{x:1510,y:280,w:30,h:220,t:'wall'},{x:240,y:1300,w:260,h:30,t:'wall'},{x:470,y:1330,w:30,h:180,t:'wall'},{x:1320,y:1300,w:30,h:240,t:'wall'},{x:1320,y:1510,w:220,h:30,t:'wall'},{x:1350,y:1300,w:130,h:30,t:'kdoor'}]},
@@ -741,12 +759,12 @@ const MAPS={
     castle:{name:'Brandonworks',floor:'#101613',grid:'#19241e',wall:'#293530',border:'#3f524a',sSpawn:{x:350,y:900},kSpawn:{x:1520,y:900},gens:[{x:900,y:300},{x:900,y:1500},{x:520,y:550},{x:1280,y:1250},{x:900,y:900}],walls:[{x:760,y:760,w:110,h:30,t:'wall'},{x:930,y:760,w:110,h:30,t:'wall'},{x:870,y:760,w:60,h:30,t:'kdoor'},{x:760,y:1010,w:110,h:30,t:'wall'},{x:930,y:1010,w:110,h:30,t:'wall'},{x:870,y:1010,w:60,h:30,t:'kdoor'},{x:360,y:360,w:180,h:180,t:'wall'},{x:1260,y:360,w:180,h:180,t:'wall'},{x:360,y:1260,w:180,h:180,t:'wall'},{x:1260,y:1260,w:180,h:180,t:'wall'}]}
 };
 
-let role='survivor',mapKey='facility',survKey='noob',killKey='coolkidd',state='menu';
 let timer=160,survivedTime=0,gensFixed=0,eliminated=0,activeGen=-1,playerStuns=0;
 let activeWalls=[],gens=[],pizzas=[],particles=[],projectiles=[],minions=[],traps=[],decoys=[];
 let player={},bots=[],aiKiller={};
 const keys={};let touchMove={x:0,y:0},joyId=null;
-let massAim={active:false,timer:0,angle:0,dragging:false,touchId:null};
+let massAim={active:false,timer:0,angle:0,dragging:false,touchId:null,mode:'1x1',step:1,maxSteps:10,stepDelay:0.22,stepTimer:0,originX:0,originY:0};
+let jdState={trapAnim:0,trapX:0,trapY:0,scanSlow:0,revealT:0,unstopWindow:0,pendingSpeedAfterStun:0,trailTimer:0};
 const pizzaHeal=()=>10+gensFixed*8;
 
 bindTap(document.getElementById('role-survivor-btn'),()=>{role='survivor';document.getElementById('role-survivor-btn').className='role-btn sel-surv';document.getElementById('role-killer-btn').className='role-btn';document.getElementById('survivor-section').style.display='block';document.getElementById('killer-section').style.display='none'});
@@ -780,21 +798,39 @@ massOverlay.addEventListener('mousedown',e=>{if(!massAim.active)return;e.prevent
 window.addEventListener('mousemove',e=>{if(massAim.active&&massAim.dragging)updateMassAimFromCoords(e.clientX,e.clientY)});
 window.addEventListener('mouseup',()=>{massAim.dragging=false});
 
-function openMassAim(){
-    massAim={active:true,timer:3.0,angle:getAimAngle(),dragging:false,touchId:null};
+function openMassAim(mode='1x1'){
+massAim={active:true,timer:3.0,angle:getAimAngle(),dragging:false,touchId:null,mode,step:1,maxSteps:10,stepDelay:0.22,stepTimer:mode==='jd'?1.8:0.15,originX:player.x,originY:player.y};
     player.angle=massAim.angle;syncMassAimVisual();
-    document.getElementById('mass-aim-timer').textContent='3.0';
-    massOverlay.style.display='flex';toast('ЗАРЯДКА MASS INFECTION (3 СЕК)...','#16a34a');
+    const hdr=document.querySelector('.mass-aim-header');
+    if(mode==='jd'){
+        massAim.timer=1.8+massAim.maxSteps*massAim.stepDelay;
+        hdr.style.borderColor='#eab308';hdr.style.color='#facc15';
+        hdr.innerHTML=`🌋 CORRUPT ENERGY — УПРАВЛЯЙТЕ ШИПАМИ (<span id="mass-aim-timer">${massAim.maxSteps}</span> ост.)`;
+        jdState.unstopWindow=massAim.timer+2.0;
+        toast('КРУТИТЕ КОЛЕСО — ШИПЫ ИДУТ ЗА КУРСОРОМ!','#ca8a04');
+    }else{
+        hdr.style.borderColor='#22c55e';hdr.style.color='#4ade80';
+        hdr.innerHTML=`🗡️ MASS INFECTION — НАПРАВЛЕНИЕ (<span id="mass-aim-timer">3.0</span>с)`;
+        toast('ЗАРЯДКА MASS INFECTION (3 СЕК)...','#16a34a');
+    }
+    massOverlay.style.display='flex';
 }
 function closeMassAim(fire){
     if(!massAim.active)return;
+    const mode=massAim.mode;
     massAim.active=false;massAim.dragging=false;massAim.touchId=null;massOverlay.style.display='none';
+    if(mode==='jd'){
+        jdState.unstopWindow=Math.max(jdState.unstopWindow,2.0);
+        if(fire)toast('ВОЛНА ШИПОВ ЗАВЕРШЕНА!','#ca8a04');
+        return;
+    }
     if(fire&&state==='playing'){
         const a=massAim.angle;playSFX('mass');
         projectiles.push({x:player.x+Math.cos(a)*28,y:player.y+Math.sin(a)*28,vx:Math.cos(a)*520,vy:Math.sin(a)*520,t:1.8,dmg:38,radius:34,massive:true,pierce:true,hitIds:new Set(),color:'#22c55e'});
         particlesAt(player.x,player.y,'#4ade80',26);toast('МЕГА-СНАРЯД ВЫПУЩЕН!','#15803d');
     }
 }
+
 window.addEventListener('keydown',e=>{
     keys[e.code]=true;
     if(state==='playing'&&!massAim.active){
@@ -837,7 +873,8 @@ const aliveTotal=(role==='survivor'?(player.hp>0?1:0):0)+bots.filter(b=>b.alive)
         toast(isPlead?'🎹 LAST MAN STANDING: PLEAD (37 СЕКУНД)!':'🔥 LAST MAN STANDING — 27 СЕКУНД!','#ca8a04');
     }
 }
-/* === FIREBASE REALTIME DATABASE МУЛЬТИПЛЕЕР (БЕЗ VPN И ЗАМОРОЗКИ) === */
+/* === FIREBASE REALTIME DATABASE 
+МУЛЬТИПЛЕЕР (БЕЗ VPN И ЗАМОРОЗКИ) === */
 const FB_DB = 'https://' + ['forsaken2d', 'd3d1c', 'default', 'rtdb'].join('-') + '.firebaseio.com';
 const mp = { active: false, isHost: false, timerId: null, roomCode: '', myId: 'host', killerMode: 'host', guestKillerId: '', botCount: 3, players: {}, remotePlayers: {}, lastSync: 0, lastEvId: '', busy: false };
 const mpMyNick = () => (typeof currentUser !== 'undefined' && currentUser) ? currentUser : 'Игрок_' + Math.floor(100 + Math.random() * 899);
@@ -925,8 +962,10 @@ function mpRenderLobby() {
     const myRole = mpMyActualRole();
     const charGrid = document.getElementById('mp-char-grid');
     if (charGrid) {
+        const mpDb = getAccDB();
+        const mpIsYanks = currentUser === 'Yanks' && mpDb.Yanks && mpDb.Yanks.pass === '12096';
         charGrid.innerHTML = myRole === 'killer'
-            ? Object.entries(KILLERS).map(([k, v]) => `<div class="card-item ${killKey === k ? 'sel-kill' : ''}" data-mpchar="${k}"><div class="card-emoji">${v.emoji}</div><div class="card-name">${v.name}</div><div class="card-desc">${v.desc || ''}</div></div>`).join('')
+            ? Object.entries(KILLERS).filter(([k]) => k !== 'old_johndoe' || mpIsYanks).map(([k, v]) => `<div class="card-item ${killKey === k ? 'sel-kill' : ''}" data-mpchar="${k}"><div class="card-emoji">${v.emoji}</div><div class="card-name">${v.name}</div><div class="card-desc">${v.desc || ''}</div></div>`).join('')
             : Object.entries(SURVIVORS).map(([k, v]) => `<div class="card-item ${survKey === k ? 'sel-surv' : ''}" data-mpchar="${k}"><div class="card-emoji">${v.emoji}</div><div class="card-name">${v.name}</div><div class="card-desc">${v.desc || ''}</div></div>`).join('');
         charGrid.querySelectorAll('[data-mpchar]').forEach(el => bindTap(el, () => {
             const k = el.dataset.mpchar;
@@ -1157,7 +1196,9 @@ function startGame(forcedAiKillId){
     gens=m.gens.map(g=>({x:g.x,y:g.y,stages:0,botProg:0,done:false}));
     pizzas=[];particles=[];projectiles=[];minions=[];traps=[];decoys=[];
     gensFixed=0;eliminated=0;survivedTime=0;playerStuns=0;lmsActive=false;lmsIntroDone=false;chaseActive=false;chaseLayer=0;musicStep=0;musicTick=0;
-    massAim={active:false,timer:0,angle:0,dragging:false,touchId:null};
+    jdState={trapAnim:0,trapX:0,trapY:0,scanSlow:0,revealT:0,unstopWindow:0,pendingSpeedAfterStun:0,trailTimer:0};
+
+    massAim={active:false,timer:0,angle:0,dragging:false,touchId:null,mode:'1x1',step:1,maxSteps:10,stepDelay:0.22,stepTimer:0,originX:0,originY:0};
     massOverlay.style.display='none';document.getElementById('eye-blur-overlay').style.display='none';document.getElementById('lms-vignette').style.display='none';
     timer=role==='killer'?150:160;showModal('');
     document.getElementById('map-hud-name').textContent=`${m.name.toUpperCase()} (5 ГЕН.)`;
@@ -1168,9 +1209,10 @@ function startGame(forcedAiKillId){
         document.getElementById('hp-label').textContent='ЗДОРОВЬЕ';document.getElementById('timer-label').textContent='ДО СПАСЕНИЯ';
         document.getElementById('right-hud-title').textContent='ОХОТНИК';document.getElementById('target-label').textContent='ЦЕЛЬ:';
         setBtns(c.q,c.f,null);
-        const kKeys=Object.keys(KILLERS);
-const validKillId=(typeof forcedAiKillId==='string'&&KILLERS[forcedAiKillId])?forcedAiKillId:kKeys[Math.floor(Math.random()*kKeys.length)];
+        const kKeys=Object.keys(KILLERS).filter(k=>k!=='old_johndoe');
+const validKillId=(typeof forcedAiKillId==='string'&&KILLERS[forcedAiKillId]&&forcedAiKillId!=='old_johndoe')?forcedAiKillId:kKeys[Math.floor(Math.random()*kKeys.length)];
 let randK=KILLERS[validKillId];
+
 
 ;if(mp.active&&mp.killerMode==='guest'){
     const gk=mp.players[mp.guestKillerId];
@@ -1178,7 +1220,8 @@ let randK=KILLERS[validKillId];
 }
 
         document.getElementById('killer-name').textContent=randK.name;
-        aiKiller={...randK,id:kKeys.find(k=>KILLERS[k].name===randK.name),x:m.kSpawn.x,y:m.kSpawn.y,r:22,stun:0,atkCd:0,qCd:6,fCd:11,rCd:15,dash:0,dashAng:0,chargeT:0,chargeAng:0,eyeSlow:0,speed2:0,target:null,swTimer:0,patrol:{x:gens[0].x,y:gens[0].y}};
+aiKiller={...randK,id:kKeys.find(k=>KILLERS[k].name===randK.name),x:m.kSpawn.x,y:m.kSpawn.y,r:22,stun:0,atkCd:0,qCd:6,fCd:11,rCd:15,dash:0,dashAng:0,chargeT:0,chargeAng:0,eyeSlow:0,speed2:0,spikeT:0,spikeStep:1,spikeStepT:0,spikeOx:0,spikeOy:0,trapT:0,scanT:0,trailT:0,target:null,swTimer:0,patrol:{x:gens[0].x,y:gens[0].y}};
+
         bots=[makeBot('b1','Guest 1337','🛡️','stunner','#3b82f6',125,m.sSpawn.x-50,m.sSpawn.y+20,1),makeBot('b2','Elliot (Бот)','🍕','healer','#ef4444',105,m.sSpawn.x+50,m.sSpawn.y+20,2)];
         toast(`ВЫЖИВИТЕ ПРОТИВ ${randK.name.toUpperCase()}!`,'#2563eb');
     }else{
@@ -1223,10 +1266,12 @@ playSFX('pizza');toast(`ПИЦЦА (+${pizzaHeal()} HP)!`,'#ea580c')}
     }else{
         player.qCd=KILLERS[killKey].q.cd;const ang=getAimAngle();
         if(killKey==='coolkidd'){playSFX('slash');projectiles.push({x:player.x,y:player.y,vx:Math.cos(ang)*420,vy:Math.sin(ang)*420,t:1.4,dmg:13,radius:10,color:'#9333ea'});toast('CORRUPT NATURE!','#9333ea')}
-        else if(killKey==='johndoe'){playSFX('mass');for(let i=1;i<=4;i++)traps.push({x:player.x+Math.cos(ang)*i*65,y:player.y+Math.sin(ang)*i*65,r:22,t:12,dmg:16,color:'#eab308'});toast('ШИПЫ!','#ca8a04')}
-        else if(killKey==='1x1x1x1')openMassAim();
+        else if(killKey==='johndoe'){if(jdState.trapAnim>0)return;openMassAim('jd')}
+        else if(killKey==='old_johndoe'){playSFX('mass');for(let i=1;i<=4;i++)traps.push({x:player.x+Math.cos(ang)*i*65,y:player.y+Math.sin(ang)*i*65,r:22,t:12,dmg:16,color:'#eab308'});toast('OLD ШИПЫ!','#ca8a04')}
+        else if(killKey==='1x1x1x1')openMassAim('1x1');
     }
 }
+
 function checkAnvilAch(){
     if(playerStuns>=5&&!savedStats.achAnvil){
         savedStats.achAnvil=true;saveStats();
@@ -1235,7 +1280,7 @@ function checkAnvilAch(){
 }
 
 function useF(){
-    if(player.fCd>0||player.stun>0||massAim.active)return;
+    if(player.fCd>0||player.stun>0||massAim.active||jdState.trapAnim>0)return;
     if(role==='survivor'){
         player.fCd=SURVIVORS[survKey].f.cd;
         if(survKey==='noob'){player.shield=4.5;playSFX('stun');toast('БРОНЯ!','#475569')}
@@ -1246,16 +1291,18 @@ function useF(){
     }else{
         player.fCd=KILLERS[killKey].f.cd;const ang=getAimAngle();
         if(killKey==='coolkidd'){player.dash=0.38;player.dashAng=ang;playSFX('slash');toast('РЫВОК!','#dc2626')}
-        else if(killKey==='johndoe'){traps.push({x:player.x,y:player.y,r:32,t:25,dmg:14,color:'#18181b'});playSFX('stun');toast('ЛОВУШКА!','#ca8a04')}
+        else if(killKey==='johndoe'){jdState.trapAnim=3.0;jdState.trapX=player.x;jdState.trapY=player.y;playSFX('stun');toast('УСТАНОВКА ЛОВУШКИ (3.0с)...','#ca8a04')}
+        else if(killKey==='old_johndoe'){traps.push({x:player.x,y:player.y,r:32,t:25,dmg:14,color:'#18181b'});playSFX('stun');toast('OLD ЛОВУШКА!','#ca8a04')}
         else if(killKey==='1x1x1x1'){playSFX('slash');projectiles.push({x:player.x,y:player.y,vx:Math.cos(ang)*420,vy:Math.sin(ang)*420,t:1.3,dmg:9,radius:10,root:true,color:'#4ade80'});toast('ОКОВЫ!','#16a34a')}
     }
 }
 
 function useR(){
-    if(role!=='killer'||player.rCd>0||player.stun>0||massAim.active)return;
+    if(role!=='killer'||player.rCd>0||player.stun>0||massAim.active||jdState.trapAnim>0)return;
     player.rCd=KILLERS[killKey].r.cd;
     if(killKey==='coolkidd'){minions.push({x:player.x-25,y:player.y,r:13,t:12,spd:230},{x:player.x+25,y:player.y,r:13,t:12,spd:230});playSFX('pizza');toast('2 МИНЬОНА!','#ea580c')}
-    else if(killKey==='johndoe'){player.buff=4.5;traps.push({x:player.x,y:player.y,r:38,t:10,dmg:12,color:'#09090b'});playSFX('mass');toast('НЕУДЕРЖИМОСТЬ!','#ca8a04')}
+    else if(killKey==='johndoe'){jdState.scanSlow=1.5;jdState.revealT=6.0;jdState.unstopWindow=3.5;player.slow=Math.max(player.slow,1.5);playSFX('eye');particlesAt(player.x,player.y,'#ef4444',20);toast('404 ERROR: СКАНИРОВАНИЕ ВЫЖИВШИХ!','#dc2626')}
+    else if(killKey==='old_johndoe'){player.buff=4.5;traps.push({x:player.x,y:player.y,r:38,t:10,dmg:12,color:'#09090b'});playSFX('mass');toast('OLD НЕУДЕРЖИМОСТЬ!','#ca8a04')}
     else if(killKey==='1x1x1x1'){player.eyeSlow=0.5;player.speed2=0;player.eyeReveal=6.0;playSFX('eye');particlesAt(player.x,player.y,'#ef4444',22);toast('👁️ ФОКУСИРОВКА ВЗГЛЯДА...','#16a34a')}
 }
 
@@ -1310,7 +1357,17 @@ function resolveWalls(ent,isKiller){
             const dx=ent.x-cx,dy=ent.y-cy,d2=dx*dx+dy*dy;
             if(d2<r*r){const d=Math.sqrt(d2);if(d===0)ent.y+=r+2;else{ent.x+=(dx/d)*(r-d);ent.y+=(dy/d)*(r-d)}}
         }
-        ent.x=Math.max(PAD+r,Math.min(WORLD-PAD-r,ent.x));ent.y=Math.max(PAD+r,Math.min(WORLD-PAD-r,ent.y));
+            for(const tr of traps){
+                if(tr.kind!=='spike')continue;
+                const sdx=ent.x-tr.x,sdy=ent.y-tr.y,sd=Math.hypot(sdx,sdy),minD=r+tr.r;
+                if(sd<minD){
+                    if(sd===0)ent.y+=minD;
+                    else{ent.x+=(sdx/sd)*(minD-sd);ent.y+=(sdy/sd)*(minD-sd);}
+                }
+            }
+            ent.x=Math.max(PAD+r,Math.min(WORLD-PAD-r,ent.x));
+            ent.y=Math.max(PAD+r,Math.min(WORLD-PAD-r,ent.y));
+
     }
 }
 function los(x1,y1,x2,y2){
@@ -1331,21 +1388,83 @@ function update(dt){
         else{rework.cursor+=rework.dir*(85+g.stages*18)*dt;if(rework.cursor>=100){rework.cursor=100;rework.dir=-1}if(rework.cursor<=0){rework.cursor=0;rework.dir=1}document.getElementById('calib-cursor').style.left=`${rework.cursor}%`}
     }
 
+    const wasStunned=player.stun>0;
     if(player.eyeSlow>0){player.eyeSlow=Math.max(0,player.eyeSlow-dt);if(player.eyeSlow===0){player.speed2=1.0;toast('👁️ СКОРОСТЬ 2 (1с) + ПОДСВЕТКА!','#22c55e')}}
     document.getElementById('eye-blur-overlay').style.display=(role==='killer'&&player.eyeSlow>0)?'block':'none';
     ['qCd','fCd','rCd','atkCd','stun','buff','speed2','eyeReveal','slow','shield','invuln','slash'].forEach(k=>{if(player[k]>0)player[k]=Math.max(0,player[k]-dt)});
 
-    if(massAim.active){
-        if(player.stun>0){closeMassAim(false);toast('ЗАРЯДКА ПРЕРВАНА!','#dc2626')}
+    if(wasStunned&&player.stun<=0&&jdState.pendingSpeedAfterStun>0){
+        player.buff=Math.max(player.buff,jdState.pendingSpeedAfterStun);
+        jdState.pendingSpeedAfterStun=0;
+        toast('НЕУДЕРЖИМОСТЬ: СКОРОСТЬ НА 4 СЕК!','#ca8a04');
+    }
+    if(jdState.unstopWindow>0)jdState.unstopWindow=Math.max(0,jdState.unstopWindow-dt);
+    if(jdState.scanSlow>0)jdState.scanSlow=Math.max(0,jdState.scanSlow-dt);
+    if(jdState.revealT>0)jdState.revealT=Math.max(0,jdState.revealT-dt);
+    if(role==='killer'&&killKey==='johndoe'&&player.alive!==false){
+        jdState.trailTimer-=dt;
+        if(jdState.trailTimer<=0){
+            jdState.trailTimer=0.22;
+            const lastTr=traps[traps.length-1];
+            if(!lastTr||lastTr.kind!=='trail'||Math.hypot(player.x-lastTr.x,player.y-lastTr.y)>24){
+                traps.push({x:player.x,y:player.y,r:22,t:4.5,maxT:4.5,dmg:1,color:'#09090b',kind:'trail'});
+
+            }
+        }
+    }
+
+
+    if(jdState.trapAnim>0){
+        if(player.stun>0){jdState.trapAnim=0;toast('УСТАНОВКА ЛОВУШКИ ПРЕРВАНА!','#dc2626')}
         else{
-            massAim.timer-=dt;document.getElementById('mass-aim-timer').textContent=Math.max(0,massAim.timer).toFixed(1);
+            jdState.trapAnim-=dt;
+            if(jdState.trapAnim<=0){
+                jdState.trapAnim=0;
+                traps.push({x:jdState.trapX,y:jdState.trapY,r:36,t:35,dmg:16,color:'#09090b'});
+                playSFX('mass');particlesAt(jdState.trapX,jdState.trapY,'#eab308',24);
+                toast('DIGITAL FOOTPRINT УСТАНОВЛЕН!','#16a34a');
+            }
+        }
+    }
+
+    if(massAim.active){
+        if(player.stun>0){closeMassAim(false);toast('СПОСОБНОСТЬ ПРЕРВАНА!','#dc2626')}
+        else{
             let kx=(keys['KeyD']||keys['ArrowRight']?1:0)-(keys['KeyA']||keys['ArrowLeft']?1:0),ky=(keys['KeyS']||keys['ArrowDown']?1:0)-(keys['KeyW']||keys['ArrowUp']?1:0);
             if(kx!==0||ky!==0){massAim.angle=Math.atan2(ky,kx);player.angle=massAim.angle;syncMassAimVisual()}
-            if(massAim.timer<=0)closeMassAim(true);
+            if(massAim.mode==='jd'){
+                massAim.stepTimer-=dt;
+                if(massAim.stepTimer<=0){
+                    const sx=massAim.originX+Math.cos(massAim.angle)*massAim.step*56;
+                    const sy=massAim.originY+Math.sin(massAim.angle)*massAim.step*56;
+                    if(!activeWalls.some(w=>w.t==='wall'&&sx>=w.x&&sx<=w.x+w.w&&sy>=w.y&&sy<=w.y+w.h)){
+                        traps.push({x:sx,y:sy,r:24,t:15,dmg:16,color:'#eab308',kind:'spike'});
+                        playSFX('mass');particlesAt(sx,sy,'#facc15',14);
+                        if(role==='survivor'&&Math.hypot(player.x-sx,player.y-sy)<player.r+28&&player.shield<=0){
+                            player.hp=Math.max(0,player.hp-16);player.slow=1.5;toast('УДАР ШИПОМ ПРИ СПАВНЕ! -16 HP!','#ca8a04');
+                            if(player.hp<=0)endGame(false);
+                        }
+                        for(const b of bots)if(b.alive&&Math.hypot(b.x-sx,b.y-sy)<b.r+28){
+                            b.hp-=16;b.slow=1.5;particlesAt(b.x,b.y,'#eab308',10);
+                            if(b.hp<=0){b.alive=false;eliminated++;timer+=10;if(typeof onBotKilled==='function')onBotKilled(b);else if(role==='killer'&&bots.every(x=>!x.alive))endGame(true);}
+                        }
+
+                    }
+                    document.getElementById('mass-aim-timer').textContent=Math.max(0,massAim.maxSteps-massAim.step);
+                    massAim.step++;massAim.stepTimer=massAim.stepDelay;
+                    if(massAim.step>massAim.maxSteps)closeMassAim(true);
+                }
+            }else{
+                massAim.timer-=dt;document.getElementById('mass-aim-timer').textContent=Math.max(0,massAim.timer).toFixed(1);
+                if(massAim.timer<=0)closeMassAim(true);
+            }
         }
+    }else if(jdState.trapAnim>0){
+        // Неподвижен 3 секунды во время установки ловушки
     }else if(role==='killer'&&player.dash>0){
         player.dash-=dt;player.x+=Math.cos(player.dashAng)*435*dt;player.y+=Math.sin(player.dashAng)*435*dt;resolveWalls(player,true);
 } else if (player.stun <= 0 && player.alive !== false) {
+
         let mx=0,my=0;
         if(state==='playing'){
             if(keys['KeyW']||keys['ArrowUp'])my--;if(keys['KeyS']||keys['ArrowDown'])my++;if(keys['KeyA']||keys['ArrowLeft'])mx--;if(keys['KeyD']||keys['ArrowRight'])mx++;
@@ -1394,9 +1513,11 @@ const pr=document.getElementById('interact-prompt');
 
 
     if(!mp.active||mp.isHost){
-    updateBots(dt);
-    if(role==='survivor'&&(!mp.active||mp.killerMode==='bot'))updateAiKiller(dt);
-    updateHazards(dt);
+        updateBots(dt);
+        if (role === 'survivor') updateAiKiller(dt);
+        updateHazards(dt);
+        checkLMS();
+
 }
 
     for(let i=particles.length-1;i>=0;i--){particles[i].x+=particles[i].vx*dt;particles[i].y+=particles[i].vy*dt;particles[i].t-=dt;if(particles[i].t<=0)particles.splice(i,1)}
@@ -1447,14 +1568,21 @@ function updateBots(dt){
 
         if(b.role==='stunner'&&b.cd<=0&&threat.stun<=0&&dThreat<140){
             const angToThreat=Math.atan2(threat.y-b.y,threat.x-b.x);
-            if(dThreat<78){
-                threat.stun=role==='killer'?3.3:3.0;b.cd=role==='killer'?16:22;b.slash=0.35;
+            if(dThreat < 78){
+                let stunDur=role==='killer'?3.3:3.0;
+                if(role==='killer'&&killKey==='johndoe'&&(jdState.unstopWindow>0||massAim.active||jdState.scanSlow>0)){
+                    stunDur=Math.max(0.5,stunDur-2.0);
+                    jdState.pendingSpeedAfterStun=4.0;
+                    closeMassAim(false);
+                    toast(`НЕУДЕРЖИМОСТЬ! СТАН СОКРАЩЁН ДО ${stunDur.toFixed(1)}с!`,'#ca8a04');
+                }else{
+                    toast(`${b.name.toUpperCase()} ОГЛУШИЛ ОХОТНИКА!`,'#2563eb');
+                }
+                threat.stun=stunDur;b.cd=role==='killer'?16:22;b.slash=0.35;
                 playSFX('stun');particlesAt(threat.x,threat.y,'#3b82f6',20);
-                toast(`${b.name.toUpperCase()} ОГЛУШИЛ ОХОТНИКА!`,'#2563eb');
                 desiredAng=angToThreat+Math.PI;spd*=1.12;
-            }else{
-                desiredAng=angToThreat+0.4;spd*=1.04;
             }
+
         }else if(dThreat<330){
             let ex=b.x-threat.x,ey=b.y-threat.y;
             const eLen=Math.hypot(ex,ey)||1;ex/=eLen;ey/=eLen;
@@ -1572,6 +1700,46 @@ function updateAiKiller(dt){
         aiKiller.target=best;aiKiller.swTimer=3.5;
     }
 
+    if(aiKiller.scanT>0)aiKiller.scanT=Math.max(0,aiKiller.scanT-dt);
+    if(aiKiller.spikeT>0){
+        aiKiller.spikeT-=dt;
+        if(aiKiller.target)aiKiller.chargeAng=leadAngle(aiKiller.target,300);
+        aiKiller.spikeStepT-=dt;
+        if(aiKiller.spikeStepT<=0){
+            const sx=aiKiller.spikeOx+Math.cos(aiKiller.chargeAng)*aiKiller.spikeStep*56;
+            const sy=aiKiller.spikeOy+Math.sin(aiKiller.chargeAng)*aiKiller.spikeStep*56;
+            if(!activeWalls.some(w=>w.t==='wall'&&sx>=w.x&&sx<=w.x+w.w&&sy>=w.y&&sy<=w.y+w.h)){
+                traps.push({x:sx,y:sy,r:24,t:15,dmg:16,color:'#eab308',kind:'spike'});
+                playSFX('mass');particlesAt(sx,sy,'#facc15',12);
+                if(Math.hypot(player.x-sx,player.y-sy)<player.r+28&&player.shield<=0){
+                    player.hp=Math.max(0,player.hp-16);player.slow=1.5;toast('УДАР ШИПОМ JOHN DOE! -16 HP!','#ca8a04');
+                    if(player.hp<=0)endGame(false);
+                }
+                for(const b of bots)if(b.alive&&Math.hypot(b.x-sx,b.y-sy)<b.r+28){
+                    b.hp-=16;b.slow=1.5;if(b.hp<=0){b.alive=false;if(!lmsActive)timer+=15;checkLMS()}
+                }
+            }
+            aiKiller.spikeStep++;aiKiller.spikeStepT=0.22;
+            if(aiKiller.spikeStep>10)aiKiller.spikeT=0;
+        }
+        return;
+    }
+    if(aiKiller.trapT>0){
+        aiKiller.trapT-=dt;
+        if(aiKiller.trapT<=0){
+            traps.push({x:aiKiller.x,y:aiKiller.y,r:36,t:35,dmg:16,color:'#09090b'});
+            playSFX('mass');particlesAt(aiKiller.x,aiKiller.y,'#eab308',20);
+        }
+        return;
+    }
+    if(aiKiller.id==='johndoe'){
+        aiKiller.trailT-=dt;
+        if(aiKiller.trailT<=0){
+            aiKiller.trailT=0.24;
+            traps.push({x:aiKiller.x,y:aiKiller.y,r:22,t:4.5,maxT:4.5,dmg:1,color:'#09090b',kind:'trail'});
+        }
+    }
+
     const t=aiKiller.target;
     if(t){
         const d=Math.hypot(t.x-aiKiller.x,t.y-aiKiller.y);
@@ -1579,15 +1747,17 @@ function updateAiKiller(dt){
         else{
             const a=leadAngle(t,420);
             if(aiKiller.qCd<=0&&d>95&&d<480&&los(aiKiller.x,aiKiller.y,t.x,t.y)){
-                aiKiller.qCd=11;
-                if(aiKiller.id==='johndoe')for(let i=1;i<=4;i++)traps.push({x:aiKiller.x+Math.cos(a)*i*65,y:aiKiller.y+Math.sin(a)*i*65,r:22,t:11,dmg:14,color:'#eab308'});
-                else if(aiKiller.id==='1x1x1x1'){aiKiller.chargeT=3.0;aiKiller.chargeAng=a;toast('1x1x1x1 ЗАРЯЖАЕТ MASS INFECTION!','#16a34a');return}
+                aiKiller.qCd=16;
+                if(aiKiller.id==='johndoe'){
+                    aiKiller.spikeT=4.0;aiKiller.spikeStep=1;aiKiller.spikeStepT=1.8;aiKiller.spikeOx=aiKiller.x;aiKiller.spikeOy=aiKiller.y;aiKiller.chargeAng=a;
+                    toast('JOHN DOE ГОТОВИТ ШИПЫ!','#ca8a04');return;
+                }else if(aiKiller.id==='1x1x1x1'){aiKiller.chargeT=3.0;aiKiller.chargeAng=a;toast('1x1x1x1 ЗАРЯЖАЕТ MASS INFECTION!','#16a34a');return}
                 else projectiles.push({x:aiKiller.x,y:aiKiller.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,t:1.4,dmg:13,radius:10,color:aiKiller.color});
             }
-            if(aiKiller.rCd<=0&&d<450){
+            if(aiKiller.rCd<=0&&d<520){
                 aiKiller.rCd=20;
                 if(aiKiller.id==='coolkidd'&&minions.length===0)minions.push({x:aiKiller.x-25,y:aiKiller.y,r:13,t:11,spd:235},{x:aiKiller.x+25,y:aiKiller.y,r:13,t:11,spd:235});
-                else if(aiKiller.id==='johndoe')traps.push({x:aiKiller.x,y:aiKiller.y,r:36,t:16,dmg:14,color:'#09090b'});
+                else if(aiKiller.id==='johndoe'){aiKiller.scanT=1.5;aiKiller.eyeSlow=1.5;aiKiller.swTimer=6.0;playSFX('eye');toast('JOHN DOE: 404 ERROR!','#dc2626')}
                 else if(aiKiller.id==='1x1x1x1')aiKiller.eyeSlow=0.5;
             }
         }
@@ -1602,11 +1772,12 @@ function updateAiKiller(dt){
             aiKiller.patrol={x:pick.x,y:pick.y};
         }
         if(t&&aiKiller.fCd<=0&&Math.hypot(t.x-aiKiller.x,t.y-aiKiller.y)<290&&los(aiKiller.x,aiKiller.y,t.x,t.y)){
-            aiKiller.fCd=11.5;const a=leadAngle(t,420);
+            aiKiller.fCd=15;const a=leadAngle(t,420);
             if(aiKiller.id==='coolkidd'){aiKiller.dash=0.36;aiKiller.dashAng=a}
             else if(aiKiller.id==='1x1x1x1')projectiles.push({x:aiKiller.x,y:aiKiller.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,t:1.3,dmg:9,radius:10,root:true,color:'#4ade80'});
-            else traps.push({x:aiKiller.x,y:aiKiller.y,r:30,t:20,dmg:14,color:'#18181b'});
+            else{aiKiller.trapT=3.0;playSFX('stun');toast('JOHN DOE СТАВИТ ЛОВУШКУ (3с)...','#ca8a04');return}
         }
+
 
                 let moveAng=Math.atan2(goal.y-aiKiller.y,goal.x-aiKiller.x);
         const kBlocked=ang=>{
@@ -1665,18 +1836,32 @@ function updateAiKiller(dt){
 
 function updateHazards(dt){
     for(let i=decoys.length-1;i>=0;i--){const d=decoys[i];d.t-=dt;d.x+=Math.cos(d.ang)*230*dt;d.y+=Math.sin(d.ang)*230*dt;resolveWalls(d,false);if(d.t<=0)decoys.splice(i,1)}
-    for(let i=traps.length-1;i>=0;i--){
-        const tr=traps[i];tr.t-=dt;if(tr.t<=0){traps.splice(i,1);continue}
-        if(role==='survivor'&&Math.hypot(player.x-tr.x,player.y-tr.y)<player.r+tr.r){
-            if(player.shield<=0){player.hp=Math.max(0,player.hp-tr.dmg);player.slow=2.5;playSFX('stun');toast(`ЛОВУШКА! -${tr.dmg} HP!`,'#ca8a04');if(player.hp<=0)endGame(false)}
-            traps.splice(i,1);continue;
+        for(let i=traps.length-1;i>=0;i--){
+            const tr=traps[i];tr.t-=dt;if(tr.t<=0){traps.splice(i,1);continue}
+            if(tr.kind==='spike')continue;
+            if(tr.kind==='trail'){
+                if(role==='survivor'&&Math.hypot(player.x-tr.x,player.y-tr.y)<player.r+tr.r&&player.shield<=0){
+                    player.hp=Math.max(0,player.hp-tr.dmg*dt);player.slow=Math.max(player.slow,0.4);
+                    if(player.hp<=0)endGame(false);
+                }
+                for(const b of bots)if(b.alive&&Math.hypot(b.x-tr.x,b.y-tr.y)<b.r+tr.r){
+                    b.hp-=tr.dmg*dt;b.slow=Math.max(b.slow,0.4);
+                    if(b.hp<=0){b.alive=false;eliminated++;timer+=10;if(typeof onBotKilled==='function')onBotKilled(b);else if(role==='killer'&&bots.every(x=>!x.alive))endGame(true)}
+                }
+                continue;
+            }
+
+            if(role==='survivor'&&Math.hypot(player.x-tr.x,player.y-tr.y)<player.r+tr.r){
+                if(player.shield<=0){player.hp=Math.max(0,player.hp-tr.dmg);player.slow=2.5;toast(`ЛОВУШКА! -${tr.dmg} HP!`,'#ca8a04');if(player.hp<=0)endGame(false)}
+                traps.splice(i,1);continue;
+            }
+            for(const b of bots)if(b.alive&&Math.hypot(b.x-tr.x,b.y-tr.y)<b.r+tr.r){
+                b.hp-=tr.dmg;b.slow=2.8;traps.splice(i,1);
+                if(b.hp<=0){b.alive=false;eliminated++;timer+=10;if(role==='killer'&&bots.every(x=>!x.alive))endGame(true)}
+                break;
+            }
         }
-        for(const b of bots)if(b.alive&&Math.hypot(b.x-tr.x,b.y-tr.y)<b.r+tr.r){
-            b.hp-=tr.dmg;b.slow=2.8;traps.splice(i,1);
-            if(b.hp<=0){b.alive=false;eliminated++;if(!lmsActive)timer+=10;checkLMS();if(role==='killer'&&bots.every(x=>!x.alive))endGame(true)}
-            break;
-        }
-    }
+
     for(let i=projectiles.length-1;i>=0;i--){
         const p=projectiles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt;const pr=p.radius||10;
         if(p.t<=0||(!p.massive&&activeWalls.some(w=>w.t==='wall'&&p.x>=w.x&&p.x<=w.x+w.w&&p.y>=w.y&&p.y<=w.y+w.h))){projectiles.splice(i,1);continue}
@@ -1837,7 +2022,33 @@ if (mp.active) {
         if(!g.done&&g.botProg>0){ctx.fillStyle='#27272a';ctx.fillRect(g.x-18,g.y+16,36,5);ctx.fillStyle='#22c55e';ctx.fillRect(g.x-18,g.y+16,36*Math.min(1,g.botProg),5)}
         ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(g.done?'ГОТОВ':`${g.stages}/4`,g.x,g.y-18);
     }
-    for(const tr of traps){ctx.fillStyle=tr.color;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,6.28);ctx.fill();ctx.strokeStyle='#facc15';ctx.lineWidth=1.5;ctx.stroke()}
+    for(const tr of traps){
+        if(tr.kind==='trail'){
+            const alpha=Math.max(0,Math.min(0.65,(tr.t/(tr.maxT||4.5))*0.65));
+            ctx.save();ctx.globalAlpha=alpha;
+            ctx.fillStyle='#09090b';ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,6.28);ctx.fill();
+            ctx.strokeStyle='#ca8a04';ctx.lineWidth=1.5;ctx.stroke();
+            ctx.fillStyle='#eab308';ctx.beginPath();ctx.arc(tr.x-5,tr.y+4,3,0,6.28);ctx.arc(tr.x+6,tr.y-4,2.5,0,6.28);ctx.fill();
+            ctx.restore();
+        }else if(tr.kind==='spike'){
+            ctx.save();
+            const fade=tr.t<1?tr.t:1;ctx.globalAlpha=fade;
+            ctx.shadowColor='#eab308';ctx.shadowBlur=12;
+            ctx.fillStyle='#18181b';ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,6.28);ctx.fill();
+            ctx.strokeStyle='#eab308';ctx.lineWidth=2;ctx.stroke();
+            ctx.shadowBlur=0;
+            // Острый кристалл-шип в центре
+            ctx.fillStyle='#09090b';ctx.beginPath();
+            ctx.moveTo(tr.x,tr.y-tr.r-10);ctx.lineTo(tr.x+13,tr.y+6);ctx.lineTo(tr.x,tr.y+12);ctx.lineTo(tr.x-13,tr.y+6);ctx.closePath();ctx.fill();
+            ctx.strokeStyle='#facc15';ctx.lineWidth=2;ctx.stroke();
+            ctx.fillStyle='#eab308';ctx.beginPath();
+            ctx.moveTo(tr.x,tr.y-tr.r-6);ctx.lineTo(tr.x+5,tr.y+4);ctx.lineTo(tr.x,tr.y+8);ctx.closePath();ctx.fill();
+            ctx.restore();
+        }else{
+            ctx.fillStyle=tr.color;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,6.28);ctx.fill();ctx.strokeStyle='#facc15';ctx.lineWidth=1.5;ctx.stroke();
+        }
+    }
+
     for(const p of pizzas){ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText('🍕',p.x,p.y+7)}
     for(const d of decoys)drawChar(d.x,d.y,17,'#e4e4e7','#4f46e5','007n7');
 
@@ -1851,7 +2062,19 @@ if (mp.active) {
     }
 
     for(const b of bots)if(b.alive){drawChar(b.x,b.y,b.r,'#fde047',b.color,`${b.name} (${Math.ceil(b.hp)})`,isRevealing);if(b.slash>0){ctx.strokeStyle='#3b82f6';ctx.lineWidth=5;ctx.beginPath();ctx.arc(b.x,b.y,60,0,6.28);ctx.stroke()}}
-    if(role==='killer'&&massAim.active){ctx.save();ctx.strokeStyle='rgba(74,222,128,.55)';ctx.lineWidth=54;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(player.x+Math.cos(massAim.angle)*750,player.y+Math.sin(massAim.angle)*750);ctx.stroke();ctx.restore()}
+    if(role==='killer'&&massAim.active){ctx.save();const isJd=massAim.mode==='jd';ctx.strokeStyle=isJd?'rgba(234,179,8,.42)':'rgba(74,222,128,.55)';ctx.lineWidth=isJd?44:54;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(player.x,player.y);const len=isJd?560:750;ctx.lineTo(player.x+Math.cos(massAim.angle)*len,player.y+Math.sin(massAim.angle)*len);ctx.stroke();ctx.restore()}
+    if(role==='killer'&&jdState.trapAnim>0){
+        const prog=1-(jdState.trapAnim/3.0);ctx.save();
+        ctx.fillStyle='rgba(9,9,11,.78)';ctx.beginPath();ctx.arc(jdState.trapX,jdState.trapY,36*prog,0,6.28);ctx.fill();
+        ctx.strokeStyle='#eab308';ctx.lineWidth=3;ctx.beginPath();ctx.arc(jdState.trapX,jdState.trapY,36,-Math.PI/2,-Math.PI/2+6.28*prog);ctx.stroke();
+        ctx.fillStyle='#facc15';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(`ЛОВУШКА: ${jdState.trapAnim.toFixed(1)}с`,jdState.trapX,jdState.trapY+50);ctx.restore();
+    }
+    if(role==='killer'&&jdState.revealT>0){
+        for(const b of bots)if(b.alive){
+            ctx.save();ctx.strokeStyle='#ef4444';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
+            ctx.strokeRect(b.x-b.r-5,b.y-b.r-5,(b.r+5)*2,(b.r+5)*2);ctx.fillStyle='#fca5a5';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(`👁️ ${b.name}`,b.x,b.y-b.r-18);ctx.restore();
+        }
+    }
     if(role==='survivor'){const c=SURVIVORS[survKey];drawChar(player.x,player.y,player.r,c.head,c.torso,c.name,false);if(!mp.active||mp.killerMode==='bot')drawKiller
 (aiKiller.x,aiKiller.y,aiKiller.r,aiKiller.color,aiKiller.name,aiKiller.stun,aiKiller.id)}
     else{
@@ -1883,9 +2106,49 @@ function drawKiller(x,y,r,color,name,stun,id=''){
         ctx.shadowColor='#ef4444';ctx.shadowBlur=12;ctx.fillStyle='#ef4444';ctx.fillRect(x-10,y-8,6,6);ctx.fillRect(x+4,y-8,6,6);ctx.restore();
         ctx.fillStyle='#86efac';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(stun>0?'💫 СТАН':name,x,y-r-16);return;
     }
-    ctx.fillStyle=color;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.fillStyle='#fff';ctx.fillRect(x-9,y-6,5,5);ctx.fillRect(x+4,y-6,5,5);
+    if(id==='johndoe'){
+        const isSpiking=(typeof massAim!=='undefined'&&massAim.active&&massAim.mode==='jd')||(typeof aiKiller!=='undefined'&&aiKiller.spikeT>0);
+        const isTrap=(typeof jdState!=='undefined'&&jdState.trapAnim>0)||(typeof aiKiller!=='undefined'&&aiKiller.trapT>0);
+        const isEye=(typeof jdState!=='undefined'&&jdState.scanSlow>0)||(typeof aiKiller!=='undefined'&&aiKiller.scanT>0);
+
+        ctx.save();
+        if(isSpiking){
+            const pulse=Math.sin(performance.now()*0.025)*3;
+            ctx.strokeStyle='rgba(250,204,21,.75)';ctx.lineWidth=3;
+            ctx.beginPath();ctx.arc(x,y,r+8+pulse,0,6.28);ctx.stroke();
+            ctx.translate(Math.cos(performance.now()*0.06)*1.5,Math.sin(performance.now()*0.06)*1.5);
+        }
+        ctx.shadowColor=isEye?'#ef4444':'#eab308';ctx.shadowBlur=isSpiking?22:14;
+        // Классический жёлтый торс + тёмные ноги (без сжатия)
+        ctx.fillStyle='#eab308';ctx.fillRect(x-r,y-r,r*2,r*1.45);
+        ctx.fillStyle='#09090b';ctx.fillRect(x-r,y+r*0.45,r*2,r*0.55);
+        ctx.shadowBlur=0;
+        ctx.strokeStyle='#fde047';ctx.lineWidth=2;ctx.strokeRect(x-r,y-r,r*2,r*2);
+        // Заражённая правая рука-шип (при ловушке опускает руку вниз, без сжатия тела)
+        ctx.fillStyle='#09090b';
+        ctx.beginPath();
+        if(isTrap){
+            ctx.moveTo(x+r-4,y+2);ctx.lineTo(x+r+10,y+r+8);ctx.lineTo(x+r-8,y+r+6);
+        }else{
+            ctx.moveTo(x+r-2,y-7);ctx.lineTo(x+r+13,y+2);ctx.lineTo(x+r-2,y+11);
+        }
+        ctx.closePath();ctx.fill();
+        ctx.strokeStyle='#ca8a04';ctx.lineWidth=1.5;ctx.stroke();
+        // Спокойные классические квадратные глаза (при 404 Error правый светится красным)
+        ctx.fillStyle='#09090b';ctx.fillRect(x-10,y-7,5,5);
+        if(isEye){
+            ctx.shadowColor='#ef4444';ctx.shadowBlur=10;ctx.fillStyle='#ef4444';
+        }
+        ctx.fillRect(x+5,y-7,5,5);
+        ctx.shadowBlur=0;
+        ctx.restore();
+    }else{
+
+        ctx.fillStyle=color;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.fillStyle='#fff';ctx.fillRect(x-9,y-6,5,5);ctx.fillRect(x+4,y-6,5,5);
+    }
     ctx.fillStyle='#fca5a5';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(stun>0?'💫 СТАН':name,x,y-r-8);
 }
+
 
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
